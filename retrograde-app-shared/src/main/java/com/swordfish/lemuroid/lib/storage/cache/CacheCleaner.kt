@@ -9,12 +9,12 @@ import com.swordfish.lemuroid.common.kotlin.gigaBytes
 import com.swordfish.lemuroid.common.kotlin.megaBytes
 import com.swordfish.lemuroid.lib.storage.local.LocalStorageProvider
 import com.swordfish.lemuroid.lib.storage.local.StorageAccessFrameworkProvider
+import com.swordfish.lemuroid.lib.storage.smb.SmbStorageProvider
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import timber.log.Timber
 import java.io.File
 import kotlin.math.abs
-import kotlin.math.roundToLong
 
 object CacheCleaner {
     private val MIN_CACHE_LIMIT = 64L.megaBytes()
@@ -27,8 +27,12 @@ object CacheCleaner {
     }
 
     fun getDefaultCacheLimit(): Long {
-        val defaultCacheSize = (getInternalMemorySize() * 0.01f).roundToLong()
-        return getClosestCacheLimit(defaultCacheSize)
+        val memory = getInternalMemorySize()
+        return when {
+            memory < 12L.gigaBytes() -> 512L.megaBytes()
+            memory < 24L.gigaBytes() -> 1024L.megaBytes()
+            else -> 2048L.megaBytes()
+        }
     }
 
     private fun getClosestCacheLimit(size: Long): Long {
@@ -60,6 +64,10 @@ object CacheCleaner {
                 sequenceOf(
                     File(appContext.cacheDir, StorageAccessFrameworkProvider.SAF_CACHE_SUBFOLDER).walkBottomUp(),
                     File(appContext.cacheDir, LocalStorageProvider.LOCAL_STORAGE_CACHE_SUBFOLDER).walkBottomUp(),
+                    File(appContext.cacheDir, SmbStorageProvider.SMB_CACHE_SUBFOLDER).walkBottomUp(),
+                    File(appContext.cacheDir, PREVIEW_VIDEO_CACHE).walkBottomUp(),
+                    File(appContext.cacheDir, SMB_COVER_CACHE).walkBottomUp(),
+                    File(appContext.cacheDir, IMAGE_CACHE).walkBottomUp(),
                 )
 
             val cacheFiles =
@@ -98,4 +106,8 @@ object CacheCleaner {
     }
 
     private fun retrieveLastAccess(file: File) = Os.lstat(file.absolutePath).st_atime
+
+    private const val PREVIEW_VIDEO_CACHE = "preview-videos"
+    private const val SMB_COVER_CACHE = "smb-covers"
+    private const val IMAGE_CACHE = "image_cache"
 }
