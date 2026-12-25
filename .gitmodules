@@ -1,0 +1,7 @@
+[submodule "lemuroid-cores"]
+	path = lemuroid-cores
+	url = https://github.com/branches78/PlayRetroCores
+	branch = master
+[submodule "libretrodroid"]
+	path = libretrodroid
+	url = https://github.com/Swordfish90/LibretroDroid

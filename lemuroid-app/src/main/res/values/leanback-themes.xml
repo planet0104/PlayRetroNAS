@@ -1,0 +1,30 @@
+<resources>
+    <!-- Cards use the same color as the mobile cards (Material 3 surfaceContainerLow). -->
+    <color name="lb_basic_card_bg_color">@color/md_theme_dark_surfaceContainerLow</color>
+    <color name="lb_basic_card_info_bg_color">@color/leanback_info</color>
+
+    <style name="LemuroidLeanbackTheme" parent="Theme.Leanback">
+        <item name="defaultBrandColor">@color/leanback_foreground</item>
+        <item name="defaultBrandColorDark">@color/leanback_foreground</item>
+        <item name="defaultSearchColor">@color/tv_accent</item>
+        <item name="colorAccent">@color/tv_accent</item>
+        <item name="android:colorAccent">@color/tv_accent</item>
+        <item name="android:colorPrimary">@color/leanback_foreground</item>
+        <item name="android:windowBackground">@color/leanback_background</item>
+        <item name="imageCardViewStyle">@style/LemuroidLeanbackTheme.ImageCardViewStyle</item>
+        <item name="rowHeaderStyle">@style/LemuroidLeanbackTheme.RowHeader</item>
+        <!-- Required by the settings list embedded in the TV "Settings" tab. -->
+        <item name="preferenceTheme">@style/PreferenceThemeOverlay.v14.Leanback</item>
+    </style>
+
+    <style name="LemuroidLeanbackTheme.ImageCardViewStyle" parent="Widget.Leanback.ImageCardViewStyle">
+        <item name="infoVisibility">always</item>
+    </style>
+
+    <!-- Row titles like on mobile (titleMedium: 16sp medium, same text color); Leanback uses 20sp. -->
+    <style name="LemuroidLeanbackTheme.RowHeader" parent="Widget.Leanback.Row.Header">
+        <item name="android:textColor">@color/md_theme_dark_onBackground</item>
+        <item name="android:textSize">16sp</item>
+        <item name="android:fontFamily">sans-serif-medium</item>
+    </style>
+</resources>

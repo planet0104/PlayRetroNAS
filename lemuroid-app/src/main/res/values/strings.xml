@@ -1,0 +1,351 @@
+<resources>
+    <string name="title_home">Home</string>
+    <string name="title_search">Search</string>
+    <string name="title_consoles">Consoles</string>
+    <string name="title_games">Games</string>
+    <string name="title_settings">Settings</string>
+    <string name="recent">Continue playing</string>
+    <string name="favorites">Favorites</string>
+    <string name="discover">Discover</string>
+    <string name="rescan">Rescan</string>
+    <string name="stop">Stop</string>
+    <string name="directory">Directory</string>
+    <string name="display_filter">Display filter</string>
+    <string name="roms">Games</string>
+    <string name="ok">OK</string>
+    <string name="cancel">Cancel</string>
+    <string name="settings">Settings</string>
+    <string name="save_sync">Save Sync</string>
+    <string name="show_all">Show All</string>
+    <string name="back">Back</string>
+
+    <string name="game_page_search_suggestion">Search games</string>
+
+    <string name="settings_category_input">Input</string>
+    <string name="settings_category_misc">Miscellaneous</string>
+    <string name="settings_title_enable_autosave">Autosave state</string>
+    <string name="settings_description_enable_autosave">Save state when exiting via game menu</string>
+    <string name="settings_title_enable_touch_feedback">Vibrate on touch</string>
+    <string name="settings_title_tilt_sensitivity">Tilt sensor sensitivity</string>
+    <string name="settings_title_hd_quality">HD mode quality</string>
+    <string name="settings_title_maximum_cache_usage">Cache size limit</string>
+
+    <string name="settings_title_hd_mode">HD mode</string>
+    <string name="settings_description_hd_mode">Apply post-processing upscaling filter</string>
+    <string name="settings_description_hd_quality">Adjust the quality of HD mode</string>
+
+    <string name="settings_title_viewport_alignment">Image alignment</string>
+
+    <string name="settings_title_immersive_mode">Immersive mode</string>
+    <string name="settings_description_immersive_mode">Dynamically colors the background based on game visuals</string>
+
+    <string name="settings_title_gamepad_settings">External devices</string>
+    <string name="settings_description_gamepad_settings">Configure external gamepads and keyboards</string>
+
+    <string name="settings_retropad_button_name">RetroPad %1$s</string>
+
+    <string name="settings_gamepad_category_enabled">Enabled devices</string>
+    <string name="settings_gamepad_category_general">General</string>
+    <string name="settings_gamepad_title_reset_bindings">Reset bindings</string>
+
+    <string name="settings_title_open_cores_selection">Cores</string>
+    <string name="settings_description_open_cores_selection">Choose and configure the core of each system</string>
+
+    <string name="settings_title_display_bios_info">BIOS</string>
+    <string name="settings_description_display_bios_info">Display detected and supported BIOS files</string>
+    <string name="settings_bios_category_detected">Detected</string>
+    <string name="settings_bios_category_not_detected">Supported</string>
+
+    <string name="settings_title_reset_settings">Factory reset</string>
+    <string name="settings_description_reset_settings">Reset PlayRetro to its factory settings</string>
+
+    <string name="settings_title_low_latency_audio">Prefer low-latency audio</string>
+    <string name="settings_description_low_latency_audio">Reduce audio latency on supported devices. Might increase audio glitches.</string>
+
+    <string name="settings_title_direct_game_load">Direct game load</string>
+    <string name="settings_description_direct_game_load">(Experimental) Reduce loading time and cache usage on supported consoles.</string>
+
+    <string name="settings_title_enable_rumble">Rumble</string>
+    <string name="settings_description_enable_rumble">Enable rumble in supported games and controllers</string>
+
+    <string name="settings_title_enable_device_rumble">Device rumble</string>
+    <string name="settings_description_enable_device_rumble">When no controller is connected vibrate the device instead</string>
+
+    <string name="reset_settings_warning_message_title">Are you sure?</string>
+    <string name="reset_settings_warning_message_description">This will reset PlayRetro to its factory settings. Saves and States will be preserved.</string>
+
+    <string name="settings_title_save_sync">Cloud saves</string>
+    <string name="settings_description_save_sync">Back up and Sync your saves on the cloud</string>
+    <string name="settings_save_sync_refresh">Manual Sync</string>
+    <string name="settings_save_sync_refresh_description">Perform a manual Sync now.\n%1$s</string>
+    <string name="settings_save_sync_enable_auto">Auto-Sync</string>
+    <string name="settings_save_sync_enable_auto_description">Automatically perform a Sync before and after a game session when connected to Wifi</string>
+    <string name="settings_save_sync_configure">Configure %1$s</string>
+    <string name="settings_save_sync_include_saves">Sync in-game saves</string>
+    <string name="settings_save_sync_include_saves_description">%1$s on device</string>
+    <string name="settings_save_sync_include_states">Sync states</string>
+    <string name="settings_save_sync_include_states_description">More convenient, but heavier and less reliable. Choose which cores/systems you want to sync</string>
+
+    <string name="game_context_menu_add_to_favorites">Add to favorites</string>
+    <string name="game_context_menu_remove_from_favorites">Remove from favorites</string>
+    <string name="game_context_menu_resume">Resume</string>
+    <string name="game_context_menu_restart">Restart</string>
+    <string name="game_context_menu_create_shortcut">Pin to launcher</string>
+
+    <string name="game_context_menu_add_custom_name">Rename</string>
+    <string name="game_context_menu_remove_custom_name">Remove name</string>
+    <string name="game_context_menu_add_custom_artwork">Change cover</string>
+    <string name="game_context_menu_remove_custom_artwork">Remove cover</string>
+    <string name="game_context_menu_custom_name_dialog_title">Set custom name</string>
+
+    <string name="home_notification_title">Enable notifications</string>
+    <string name="home_notification_message">PlayRetro uses notifications to let you know when a game or operation is running in background.</string>
+    <string name="home_notification_action">Enable</string>
+
+    <string name="home_microphone_title">Enable microphone</string>
+    <string name="home_microphone_message">Nintendo DS games can use the microphone to provide some functionalities.</string>
+    <string name="home_microphone_action">Enable</string>
+
+    <string name="home_empty_title">Select ROMs directory</string>
+    <string name="home_empty_message">PlayRetro needs to scan a directory containing ROM files.\nThis might take up to a few minutes.</string>
+    <string name="home_empty_action">Select Directory</string>
+
+
+    <string name="game_menu_save">Save</string>
+    <string name="game_menu_load">Load</string>
+    <string name="game_menu_restart">Restart</string>
+    <string name="game_menu_quit">Quit game</string>
+    <string name="game_menu_settings">Settings</string>
+    <string name="game_menu_state">State %1$s</string>
+    <string name="game_menu_change_disk_button">Change Disk</string>
+    <string name="game_menu_edit_touch_controls">Edit Controls</string>
+    <string name="game_menu_mute_audio">Mute</string>
+    <string name="game_menu_fast_forward">Fast-Forward</string>
+    <string name="game_menu_change_disk_disk">Disk %1$s</string>
+    <string name="game_menu_tilt_sensor">Tilt Sensor</string>
+
+    <string name="game_loading_preparing_game">Preparing game…</string>
+    <string name="game_loading_eta_calculating">Estimating time left…</string>
+    <string name="game_loading_eta_seconds">About %1$d s left</string>
+    <string name="game_loading_eta_minutes">About %1$d min %2$d s left</string>
+    <string name="game_loading_eta_finishing">Download finished, starting…</string>
+
+    <string name="game_toast_settings_button_using_gamepad">Gamepad detected. Access settings menu with %1$s.</string>
+    <string name="game_toast_load_state_failed">Cannot load this state</string>
+    <string name="game_toast_quick_save_loaded">Quick loaded</string>
+    <string name="game_toast_quick_save_saved">Quick saved</string>
+
+    <string name="empty_view_default">No Items</string>
+
+    <string name="core_settings_category_controllers">Controllers</string>
+    <string name="core_settings_controller">Controller %1$s</string>
+
+    <string name="game_menu_title">Game menu</string>
+
+    <string name="notification_channel_name">All notifications</string>
+    <string name="library_index_notification_title">ROMs scanning in progress</string>
+    <string name="library_index_notification_message">This can take up to a few minutes</string>
+
+    <string name="save_sync_notification_title">Cloud save Sync in progress</string>
+    <string name="save_sync_notification_message">This can take up to a few minutes</string>
+    <string name="game_running_notification_title_alternative">Game is running</string>
+    <string name="game_running_notification_message">Make sure to save your progress</string>
+
+    <string name="game_loader_error_gl_incompatible">This Core requires an OpenGL ES version which is not supported by your device.</string>
+    <string name="game_loader_error_load_game">Something bad happened while loading your game. Make sure the ROM is supported by PlayRetro and rescan your games.</string>
+    <string name="game_loader_error_save">Something bad happened with your save file. If the issue persists, try disabling auto-save.</string>
+    <string name="game_loader_error_unsupported_architecture">This Core is not supported by your device.</string>
+
+    <string name="game_loader_error_generic">Something bad happened. Try the following:\n
+        \n\u2022 Disable auto-save and re-run the game
+        \n\u2022 Go into Android settings and clear the app cache
+        \n\u2022 Go into PlayRetro settings and perform a Factory Reset
+        \n\nIf none of the above works, it might be possible that this Game/Core is not supported by this device.
+    </string>
+
+    <string name="game_loader_error_missing_bios">It looks like you\'re missing the required BIOS, put them in your ROMs directory and rescan. Required files: %1$s</string>
+
+
+    <string name="dialog_saf_not_found">This device does not support the StorageAccessFramework file picker. Please manually copy uncompressed ROM files into %1$s and hit Rescan.</string>
+
+    <string name="system_grid_details">%1$s games</string>
+
+    <string name="tv_folder_picker_title">Select ROMs Directory</string>
+    <string name="tv_folder_picker_action_choose">Select</string>
+    <string name="tv_folder_picker_action_cancel">Cancel</string>
+    <string name="tv_folder_storage_primary">Primary storage</string>
+    <string name="tv_folder_storage_secondary">Secondary storage %1$s</string>
+    <string name="tv_folder_storage_title">Choose storage</string>
+
+    <string name="tv_home_section_favorites">Favorites</string>
+    <string name="tv_home_section_recents">Continue playing</string>
+
+    <string name="gamepad_binding_update_title">Associate \"RetroPad %1$s\"</string>
+    <string name="gamepad_binding_update_description">Press a button on your \"%1$s\"</string>
+    <string name="shortcut_binding_update_title">Associate \"Shortcut %1$s\"</string>
+    <string name="shortcut_binding_update_description">Press the first, then second button to bind a combo on your \"%1$s\"</string>
+
+    <string name="tv_search_results">Games</string>
+    <string name="search_no_results">No results</string>
+    <string name="tv_game_message_missing_gamepad">Gamepads are required to play. Please connect one.</string>
+
+
+    <string name="game_interactory_busy">Checking sync, please wait</string>
+    <string name="game_interactor_notification_permission_required">Please enable notifications from Home to continue</string>
+
+    <string name="game_process_another_game_running">Please close the current game before starting another</string>
+
+    <string name="lemuroid_help_content"><![CDATA[
+        <b>&#8226;How do I use PlayRetro?</b><br/>
+        Copy all your ROMs files into a directory on your device and select it within PlayRetro. This directory is allowed to have subdirectories. After the scan completes you should see your games.<br/><br/>
+        <b>&#8226;Why aren\'t my games detected?</b><br/>
+        If your games are compressed, try uncompressing them. If this doesn\'t work try putting ROMs into separate directories, one for each system with the following names: $SYSTEMS.
+    ]]></string>
+
+    <string name="lemuroid_crash_disclamer">It looks like the Libretro core has experienced an unexpected issue. If it\'s persistent please try the following:\n
+        \n\u2022 Disable auto-save and re-run the game
+        \n\u2022 Go into Android settings and clear the app cache
+        \n\u2022 Go into PlayRetro settings and perform a Factory Reset
+        \n\n If none of the above works, it might be possible that this Game/Core is not supported by this device.
+    </string>
+
+    <string name="error_message_incompatible_state">This save state is not compatible with the current core version. Please load the latest in-game save or use a previous PlayRetro version.</string>
+
+    <string name="shader_filter_names_auto">Auto</string>
+    <string name="shader_filter_names_sharp">Sharp</string>
+    <string name="shader_filter_names_smooth">Smooth (Off)</string>
+    <string name="shader_filter_names_crt">CRT</string>
+    <string name="shader_filter_names_lcd">LCD</string>
+
+    <string name="viewport_alignment_names_top">Top</string>
+    <string name="viewport_alignment_names_center">Center</string>
+    <string name="viewport_alignment_names_bottom">Bottom</string>
+
+    <string name="haptic_feedback_mode_names_none">None</string>
+    <string name="haptic_feedback_mode_names_press">Press</string>
+    <string name="haptic_feedback_mode_names_press_release">Press &amp; release</string>
+
+    <string name="tilt_configuration_disabled">Disabled</string>
+    <string name="tilt_configuration_cross">DPAD</string>
+    <string name="tilt_configuration_analog_left">Left Analog</string>
+    <string name="tilt_configuration_analog_right">Right Analog</string>
+    <string name="tilt_configuration_buttons_l_r">L - R</string>
+    <string name="tilt_configuration_buttons_l1_r1">L1 - R1</string>
+    <string name="tilt_configuration_buttons_l2_r2">L2 - R2</string>
+
+    <string name="games_view_mode_grid">Grid view</string>
+    <string name="games_view_mode_list">List view</string>
+    <string name="home_preview_empty">Select a game</string>
+    <string name="home_preview_loading">Loading preview…</string>
+    <string name="home_preview_loading_percent">%1$d%%</string>
+    <string name="home_preview_no_video">No preview video. Showing the cover.</string>
+    <string name="home_preview_play">Play</string>
+    <string name="home_preview_play_hint">Press again or Play to start</string>
+    <string name="home_row_empty_discover">No unplayed games. Add ROMs to your folder and rescan.</string>
+    <string name="home_row_because_you_played">Because you played %1$s</string>
+    <string name="home_row_recently_added">Recently added</string>
+    <string name="home_row_play_again">Play again</string>
+    <string name="home_row_system_classics">%1$s classics</string>
+    <string name="home_row_more_from_developer">More from %1$s</string>
+    <string name="settings_category_display">Display</string>
+    <string name="settings_category_sound">Sound</string>
+    <string name="settings_description_viewport_alignment">Position of the game image on the screen when there is free space, leaving room for the touch controls.</string>
+    <string name="core_options_category_core">Core</string>
+    <string name="core_options_category_options">Options</string>
+    <string name="core_options_category_advanced">Advanced</string>
+    <string name="core_options_single_core">%1$s (only one available)</string>
+    <string name="core_options_not_used_yet">Play a %1$s game once to see the options of its core here.</string>
+    <string name="core_options_none">This core has no options to configure.</string>
+    <string name="core_options_reset">Reset this core\'s options</string>
+    <string name="core_options_summary_count">%1$s · Options: %2$d</string>
+    <string name="core_options_summary_none">%1$s · No options</string>
+    <string name="core_options_summary_unused">%1$s · Not used yet</string>
+    <string name="game_context_menu_start">Play</string>
+    <string name="game_context_menu_core_options">Configure core</string>
+    <string name="game_context_menu_select_core">Select core</string>
+    <string name="game_context_menu_open_details">Go to game details</string>
+    <string name="game_context_menu_no_image_picker">There is no app to pick images on this device.</string>
+    <string name="title_about">About</string>
+    <string name="about_version">Version %1$s</string>
+    <string name="about_what_is_title">What is PlayRetro?</string>
+    <string name="about_what_is_text">PlayRetro is a classic console emulator for phones, tablets and Android TV. It organizes your game collection with box art and lets you play with a gamepad or touch controls, saving your progress automatically.\n\nIt started as an independent version of Lemuroid, the open source emulator by Filippo Scognamiglio, and runs the libretro emulation cores, the same ones used by RetroArch.</string>
+    <string name="about_help_title">Help</string>
+    <string name="about_license_title">License and credits</string>
+    <string name="about_license_text">• PlayRetro is free software under the GNU GPL v3 license.\n• Based on Lemuroid and LibretroDroid by Filippo Scognamiglio (Swordfish90).\n• Emulation cores from libretro, each one with its own open source license.\n• System icons: \"FlatUI\" theme from RetroArch, CC BY 4.0 license.\n• Box art: libretro-thumbnails.</string>
+    <string name="help_covers_question">Why is a cover missing or the name wrong?</string>
+    <string name="help_covers_answer">Games are recognized by their content first. If that fails, the file name is used: name your files like \"GameName (USA).nes\", or just \"GameName.nes\". After renaming, rescan your games.</string>
+    <string name="library_loading_title">Loading your games</string>
+    <string name="library_loading_message">We are looking for the games in the folder you chose. It can take a few minutes if you have many.</string>
+    <string name="library_loading_listing">Looking for files…</string>
+    <string name="library_loading_files">%1$d of %2$d files</string>
+    <string name="library_loading_cores">Preparing emulation cores: %1$d of %2$d</string>
+    <string name="core_options_scope_game">Only this game</string>
+    <string name="core_options_scope_system">All %1$s games</string>
+    <string name="core_options_game_value">This game</string>
+    <string name="core_options_category_display">Display</string>
+    <string name="core_options_clear_game">Remove this game\'s own settings</string>
+    <string name="core_options_clear_game_description">Use the %1$s settings again</string>
+    <string name="core_options_aspect_ratio_unavailable">%1$s can\'t change the aspect ratio. To use 16:9 choose %2$s as core (it may need the console BIOS).</string>
+    <string name="game_toast_applying_options">Restarting the game to apply the changes…</string>
+    <string name="settings_title_show_game_details">Show game details</string>
+    <string name="settings_description_show_game_details">Choosing a game opens its details with a description instead of starting it. Recently played games always start right away.</string>
+    <string name="game_details_more_from">More from %1$s</string>
+    <string name="game_details_last_played">Last played</string>
+    <string name="game_details_read_more">Read more</string>
+    <string name="game_details_read_less">Read less</string>
+    <string name="game_details_description_source">Description from Wikipedia</string>
+    <string name="library_source_title">Source of your games</string>
+    <string name="library_source_description">Only one can be used at a time. When it changes, the library is scanned again.</string>
+    <string name="library_source_local">Device folder</string>
+    <string name="library_source_local_description">Internal storage, SD card or USB</string>
+    <string name="library_source_smb">Network folder (SMB)</string>
+    <string name="library_source_smb_description">NAS or computer on your network</string>
+    <string name="library_source_smb_in_use">In use: %1$s</string>
+    <string name="smb_title">SMB connection</string>
+    <string name="smb_display_name">Display name</string>
+    <string name="smb_server">Server</string>
+    <string name="smb_path">Path</string>
+    <string name="smb_path_hint">Full path including the share name</string>
+    <string name="smb_use_authentication">Use authentication</string>
+    <string name="smb_user">User</string>
+    <string name="smb_password">Password</string>
+    <string name="smb_show_password">Show password</string>
+    <string name="smb_test_connection">Test</string>
+    <string name="smb_testing">Testing the connection…</string>
+    <string name="smb_test_success">Connection OK: %1$d items in the folder</string>
+    <string name="smb_test_error">Could not connect: %1$s</string>
+    <string name="smb_save">Save</string>
+    <string name="settings_title_game_orientation">Screen orientation</string>
+    <string name="settings_description_game_orientation">How the screen turns when a game starts.</string>
+    <string name="game_orientation_names_auto">Auto</string>
+    <string name="game_orientation_names_landscape">Landscape</string>
+    <string name="game_orientation_names_reverse_landscape">Reverse landscape</string>
+    <string name="game_orientation_names_portrait">Portrait</string>
+    <string name="game_orientation_names_reverse_portrait">Reverse portrait</string>
+    <string name="save_sync_provider">Sync with</string>
+    <string name="save_sync_provider_drive">Google Drive</string>
+    <string name="save_sync_in_progress_banner">Syncing games, please wait</string>
+    <string name="settings_title_language">Language</string>
+    <string name="settings_language_device">Device language</string>
+    <string name="not_configured">Not configured</string>
+    <string name="settings_title_send_report">Send report</string>
+    <string name="settings_description_send_report">Share a diagnostic log to help fix problems</string>
+    <string name="send_report_dialog_message">Send the following report to the developer to help fix the problem</string>
+    <string name="send_report_send">Send</string>
+    <string name="send_report_export">Export Log</string>
+    <string name="send_report_exported">Report saved in %1$s</string>
+    <string name="send_report_export_error">The report could not be saved</string>
+    <string name="send_report_no_app">There is no app to share the report</string>
+    <string name="send_report_limit">You can send up to 2 reports every 48 hours. You can send another one on %1$s</string>
+    <string name="game_loader_error_app_not_from_play">The emulation core could not be installed because PlayRetro was not installed from Google Play on this device. Uninstall PlayRetro and install it again from the Google Play Store.</string>
+    <string name="settings_category_news">What\'s new</string>
+    <string name="settings_description_category_roms">Game folder, autosave and save sync</string>
+    <string name="settings_description_category_display">HD mode, image alignment and orientation</string>
+    <string name="settings_description_category_sound">Low latency audio for games</string>
+    <string name="settings_description_category_input">Controllers, vibration and touch controls</string>
+    <string name="settings_description_category_misc">BIOS, cores, reset and send report</string>
+    <string name="settings_description_category_news">Find out what each version brings</string>
+    <string name="settings_description_category_about">What PlayRetro is, help and license</string>
+    <string name="news_card_expanded">Expanded</string>
+    <string name="news_card_collapsed">Collapsed</string>
+</resources>

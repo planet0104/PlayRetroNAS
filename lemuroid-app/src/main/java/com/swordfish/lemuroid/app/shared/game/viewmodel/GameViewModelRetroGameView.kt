@@ -1,0 +1,450 @@
+package com.swordfish.lemuroid.app.shared.game.viewmodel
+
+import android.content.Context
+import android.content.pm.PackageManager
+import androidx.core.content.ContextCompat
+import androidx.lifecycle.DefaultLifecycleObserver
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleOwner
+import com.swordfish.lemuroid.BuildConfig
+import com.swordfish.lemuroid.R
+import com.swordfish.lemuroid.app.mobile.feature.settings.SettingsManager
+import com.swordfish.lemuroid.app.shared.coreoptions.CoreOption
+import com.swordfish.lemuroid.app.shared.coreoptions.CoreOptionsScope
+import com.swordfish.lemuroid.app.shared.game.ShaderChooser
+import com.swordfish.lemuroid.app.shared.rumble.RumbleManager
+import com.swordfish.lemuroid.app.shared.settings.HDModeQuality
+import com.swordfish.lemuroid.common.coroutines.MutableStateProperty
+import com.swordfish.lemuroid.common.coroutines.launchOnState
+import com.swordfish.lemuroid.common.view.disableTouchEvents
+import com.swordfish.lemuroid.lib.core.CoreInstallStatus
+import com.swordfish.lemuroid.lib.core.CoreOptionsCache
+import com.swordfish.lemuroid.lib.core.CoreVariable
+import com.swordfish.lemuroid.lib.core.CoreVariablesManager
+import com.swordfish.lemuroid.lib.game.GameLoader
+import com.swordfish.lemuroid.lib.game.GameLoaderError
+import com.swordfish.lemuroid.lib.game.GameLoaderException
+import com.swordfish.lemuroid.lib.library.GameSystem
+import com.swordfish.lemuroid.lib.library.SystemCoreConfig
+import com.swordfish.lemuroid.lib.library.db.entity.Game
+import com.swordfish.lemuroid.lib.storage.RomFiles
+import com.swordfish.libretrodroid.GLRetroView
+import com.swordfish.libretrodroid.GLRetroViewData
+import com.swordfish.libretrodroid.ImmersiveMode
+import com.swordfish.libretrodroid.Variable
+import com.swordfish.libretrodroid.ViewportAlignment
+import com.swordfish.libretrodroid.VirtualFile
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.filterIsInstance
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.launch
+import timber.log.Timber
+import kotlin.time.Duration.Companion.seconds
+
+class GameViewModelRetroGameView(
+    private val appContext: Context,
+    private val system: GameSystem,
+    private val systemCoreConfig: SystemCoreConfig,
+    private val settingsManager: SettingsManager,
+    private val coreVariablesManager: CoreVariablesManager,
+    private val sideEffects: GameViewModelSideEffects,
+    private val rumbleManager: RumbleManager,
+    private val scope: CoroutineScope,
+    // Called when an option that the core only reads when the game starts has changed (see STARTUP_ONLY_OPTIONS).
+    private val onStartupOptionsChanged: () -> Unit,
+) : DefaultLifecycleObserver {
+    sealed interface GameState {
+        data object Uninitialized : GameState
+
+        data class Loading(
+            val message: String,
+            val bytesDone: Long = 0,
+            val bytesTotal: Long = 0,
+            val startedAtMs: Long = 0,
+        ) : GameState
+
+        data class Loaded(
+            val gameData: GameLoader.GameData,
+            val retroViewData: GLRetroViewData,
+        ) : GameState
+
+        data object Ready : GameState
+    }
+
+    private val gameState: MutableStateFlow<GameState> = MutableStateFlow(GameState.Uninitialized)
+
+    private val retroGameViewFlow = MutableStateFlow<GLRetroView?>(null)
+    var retroGameView: GLRetroView? by MutableStateProperty(retroGameViewFlow)
+
+    fun getGameState(): Flow<GameState> {
+        return gameState
+    }
+
+    // Game being played, for its own core options ("Only this game").
+    private var gameId: Int? = null
+
+    // Values of STARTUP_ONLY_OPTIONS the game was started with.
+    private var startupOptions: Map<String, String>? = null
+
+    suspend fun initialize(
+        applicationContext: Context,
+        game: Game,
+        systemCoreConfig: SystemCoreConfig,
+        gameLoader: GameLoader,
+        requestLoadSave: Boolean,
+        // The game is started again to apply an option: its state is restored even without auto-save.
+        forceLoadSave: Boolean,
+    ) {
+        val currentState = gameState.value
+        if (currentState != GameState.Uninitialized) return
+        gameId = game.id
+        startupOptions = startupOptionsOf(coreVariablesManager.getOptionsForCore(system.id, systemCoreConfig, game.id))
+
+        val autoSaveEnabled = settingsManager.autoSave()
+        val filter = settingsManager.screenFilter()
+        val hdMode = settingsManager.hdMode()
+        val hdModeQuality = settingsManager.hdModeQuality()
+        val alignment = settingsManager.viewportAlignment()
+        val lowLatencyAudio = settingsManager.lowLatencyAudio()
+        val enableRumble = settingsManager.enableRumble()
+        val directLoad = settingsManager.allowDirectGameLoad()
+        val enableImmersiveMode = settingsManager.enableImmersiveMode()
+
+        val hasMicrophonePermission =
+            ContextCompat.checkSelfPermission(
+                applicationContext,
+                android.Manifest.permission.RECORD_AUDIO,
+            ) == PackageManager.PERMISSION_GRANTED
+
+        val enableMicrophone = systemCoreConfig.supportsMicrophone && hasMicrophonePermission
+
+        val loadingStatesFlow =
+            gameLoader.load(
+                applicationContext,
+                game,
+                (requestLoadSave && autoSaveEnabled) || forceLoadSave,
+                systemCoreConfig,
+                directLoad,
+            )
+
+        loadingStatesFlow
+            .flowOn(Dispatchers.IO)
+            .catch {
+                Timber.e(it, "Game loading failed")
+                val message =
+                    if (it is GameLoaderException) {
+                        getErrorMessage(it.error)
+                    } else {
+                        ""
+                    }
+                sideEffects.requestFailureFinish(message)
+            }
+            .collect { loadingState ->
+                gameState.value =
+                    if (loadingState is GameLoader.LoadingState.Ready) {
+                        Timber.i("Setting state to loaded")
+                        val retroViewData =
+                            buildRetroViewData(
+                                applicationContext,
+                                systemCoreConfig,
+                                loadingState.gameData,
+                                hdMode,
+                                hdModeQuality,
+                                filter,
+                                alignment,
+                                lowLatencyAudio,
+                                enableRumble,
+                                enableMicrophone,
+                                enableImmersiveMode,
+                            )
+                        GameState.Loaded(
+                            gameData = loadingState.gameData,
+                            retroViewData = retroViewData,
+                        )
+                    } else if (loadingState is GameLoader.LoadingState.LoadingGame) {
+                        GameState.Loading(
+                            message = getLoadingMessage(loadingState),
+                            bytesDone = loadingState.bytesDone,
+                            bytesTotal = loadingState.bytesTotal,
+                            startedAtMs = loadingState.startedAtMs,
+                        )
+                    } else {
+                        GameState.Loading(getLoadingMessage(loadingState))
+                    }
+            }
+    }
+
+    fun createRetroView(
+        context: Context,
+        lifecycle: LifecycleOwner,
+    ): Pair<GameLoader.GameData, GLRetroView> {
+        val currentState = gameState.value
+        if (currentState !is GameState.Loaded) throw IllegalStateException("Game is not loaded.")
+
+        val result =
+            GLRetroView(context, currentState.retroViewData)
+                .apply {
+                    isFocusable = false
+                    isFocusableInTouchMode = false
+                }
+
+        if (!system.hasTouchScreen) {
+            result.disableTouchEvents()
+        }
+
+        lifecycle.lifecycle.addObserver(result)
+
+        if (BuildConfig.DEBUG) {
+            runCatching {
+                printRetroVariables(result)
+            }
+        }
+
+        cacheCoreOptions(result)
+
+        retroGameViewFlow.value = result
+        gameState.value = GameState.Ready
+
+        return currentState.gameData to result
+    }
+
+    suspend fun retroGameViewFlow() =
+        retroGameViewFlow
+            .filterNotNull()
+            .first()
+
+    suspend fun waitRetroGameViewInitialized() {
+        retroGameViewFlow()
+    }
+
+    suspend inline fun <reified T> waitGLEvent() {
+        val retroView = retroGameViewFlow()
+        retroView.getGLRetroEvents()
+            .filterIsInstance<T>()
+            .first()
+    }
+
+    private fun buildRetroViewData(
+        appContext: Context,
+        systemCoreConfig: SystemCoreConfig,
+        gameData: GameLoader.GameData,
+        hdMode: Boolean,
+        hdModeQuality: HDModeQuality,
+        screenFilter: String,
+        alignment: String,
+        lowLatencyAudio: Boolean,
+        requestRumble: Boolean,
+        requestMicrophone: Boolean,
+        enableImmersiveMode: Boolean,
+    ): GLRetroViewData {
+        return GLRetroViewData(appContext).apply {
+            coreFilePath = gameData.coreLibrary
+
+            when (val gameFiles = gameData.gameFiles) {
+                is RomFiles.Standard -> {
+                    gameFilePath = gameFiles.files.first().absolutePath
+                }
+
+                is RomFiles.Virtual -> {
+                    gameVirtualFiles = gameFiles.files.map { VirtualFile(it.filePath, it.fd) }
+                }
+            }
+
+            systemDirectory = gameData.systemDirectory.absolutePath
+            savesDirectory = gameData.savesDirectory.absolutePath
+            variables = gameData.coreVariables.map { Variable(it.key, it.value) }.toTypedArray()
+            saveRAMState = gameData.saveRAMData
+            shader =
+                ShaderChooser.getShaderForSystem(
+                    appContext,
+                    hdMode,
+                    hdModeQuality,
+                    screenFilter,
+                    GameSystem.findById(gameData.game.systemId),
+                )
+            viewportAlignment =
+                when (alignment) {
+                    "top" -> ViewportAlignment.TOP
+                    "bottom" -> ViewportAlignment.BOTTOM
+                    else -> ViewportAlignment.CENTER
+                }
+            preferLowLatencyAudio = lowLatencyAudio
+            rumbleEventsEnabled = requestRumble
+            skipDuplicateFrames = systemCoreConfig.skipDuplicateFrames
+            enableMicrophone = requestMicrophone
+            immersiveMode = buildImmersiveModeConfiguration(enableImmersiveMode)
+        }
+    }
+
+    private fun buildImmersiveModeConfiguration(enableImmersiveMode: Boolean): ImmersiveMode? {
+        return if (enableImmersiveMode) {
+            ImmersiveMode(blendFactor = 0.05f)
+        } else {
+            null
+        }
+    }
+
+    private fun getLoadingMessage(loadingState: GameLoader.LoadingState): String {
+        return when (loadingState) {
+            is GameLoader.LoadingState.LoadingCore -> {
+                appContext.getString(com.swordfish.lemuroid.ext.R.string.game_loading_download_core)
+            }
+
+            is GameLoader.LoadingState.LoadingGame -> {
+                appContext.getString(R.string.game_loading_preparing_game)
+            }
+
+            else -> ""
+        }
+    }
+
+    /** Saves the options reported by the core, so they can also be edited from the app settings. */
+    private fun cacheCoreOptions(retroGameView: GLRetroView) {
+        scope.launch {
+            // Options are only known once the game is running; some cores also set them a little later.
+            retroGameView.getGLRetroEvents()
+                .filterIsInstance<GLRetroView.GLRetroEvents.FrameRendered>()
+                .first()
+            delay(2.seconds)
+            runCatching {
+                val definitions =
+                    retroGameView.getVariables()
+                        .mapNotNull { runCatching { CoreOption.fromLibretroDroidVariable(it) }.getOrNull() }
+                        .map { it.toCacheDefinition() }
+                val gameOwnKeys = gameId?.let { CoreOptionsScope.gameOwnKeys(appContext, it) } ?: emptySet()
+                CoreOptionsCache(appContext).store(systemCoreConfig.coreID, definitions, gameOwnKeys)
+            }.onFailure { Timber.e(it, "Unable to cache core options") }
+        }
+    }
+
+    private fun printRetroVariables(retroGameView: GLRetroView) {
+        scope.launch {
+            // Some cores do not immediately call SET_VARIABLES so we might need to wait a little bit
+            delay(1.seconds)
+            retroGameView.getVariables().forEach {
+                Timber.i("Libretro variable: $it")
+            }
+        }
+    }
+
+    override fun onCreate(owner: LifecycleOwner) {
+        super.onCreate(owner)
+
+        owner.launchOnState(Lifecycle.State.STARTED) {
+            initializeRetroGameViewErrorsFlow()
+        }
+
+        owner.launchOnState(Lifecycle.State.RESUMED) {
+            initializeCoreVariablesFlow()
+        }
+
+        owner.launchOnState(Lifecycle.State.RESUMED) {
+            initializeRumbleFlow()
+        }
+    }
+
+    private suspend fun initializeCoreVariablesFlow() {
+        try {
+            waitRetroGameViewInitialized()
+            val options = coreVariablesManager.getOptionsForCore(system.id, systemCoreConfig, gameId)
+            updateCoreVariables(options)
+            val initialStartupOptions = startupOptions
+            if (initialStartupOptions != null && startupOptionsOf(options) != initialStartupOptions) {
+                Timber.i("Options read only at game start changed: starting the game again")
+                startupOptions = null
+                onStartupOptionsChanged()
+            }
+        } catch (e: Exception) {
+            Timber.e(e)
+        }
+    }
+
+    private suspend fun initializeRumbleFlow() {
+        val retroGameView = retroGameViewFlow()
+        val rumbleEvents = retroGameView.getRumbleEvents()
+        rumbleManager.collectAndProcessRumbleEvents(systemCoreConfig, rumbleEvents)
+    }
+
+    private suspend fun initializeRetroGameViewErrorsFlow() {
+        retroGameViewFlow().getGLRetroErrors()
+            .catch { Timber.e(it, "Exception in GLRetroErrors. Ironic.") }
+            .collect { handleRetroViewError(it) }
+    }
+
+    private fun startupOptionsOf(options: List<CoreVariable>): Map<String, String> {
+        return options.filter { it.key in STARTUP_ONLY_OPTIONS }.associate { it.key to it.value }
+    }
+
+    private fun updateCoreVariables(options: List<CoreVariable>) {
+        val updatedVariables =
+            options.map { Variable(it.key, it.value) }
+                .toTypedArray()
+
+        updatedVariables.forEach {
+            Timber.i("Updating core variable: ${it.key} ${it.value}")
+        }
+
+        retroGameView?.updateVariables(*updatedVariables)
+    }
+
+    private fun handleRetroViewError(errorCode: Int) {
+        Timber.e("Error in GLRetroView $errorCode")
+        val gameLoaderError =
+            when (errorCode) {
+                GLRetroView.ERROR_GL_NOT_COMPATIBLE -> GameLoaderError.GLIncompatible
+                GLRetroView.ERROR_LOAD_GAME -> GameLoaderError.LoadGame
+                GLRetroView.ERROR_LOAD_LIBRARY -> GameLoaderError.LoadCore
+                GLRetroView.ERROR_SERIALIZATION -> GameLoaderError.Saves
+                else -> GameLoaderError.Generic
+            }
+
+        sideEffects.requestFailureFinish(getErrorMessage(gameLoaderError))
+    }
+
+    private fun getErrorMessage(gameError: GameLoaderError): String {
+        val message =
+            when (gameError) {
+                is GameLoaderError.GLIncompatible -> {
+                    appContext.getString(R.string.game_loader_error_gl_incompatible)
+                }
+                is GameLoaderError.Generic -> {
+                    appContext.getString(R.string.game_loader_error_generic)
+                }
+                is GameLoaderError.LoadCore -> {
+                    if (CoreInstallStatus.isAppNotOwned(appContext)) {
+                        appContext.getString(R.string.game_loader_error_app_not_from_play)
+                    } else {
+                        appContext.getString(com.swordfish.lemuroid.ext.R.string.game_loader_error_load_core)
+                    }
+                }
+                is GameLoaderError.LoadGame -> {
+                    appContext.getString(R.string.game_loader_error_load_game)
+                }
+                is GameLoaderError.Saves -> {
+                    appContext.getString(R.string.game_loader_error_save)
+                }
+                is GameLoaderError.UnsupportedArchitecture -> {
+                    appContext.getString(R.string.game_loader_error_unsupported_architecture)
+                }
+                is GameLoaderError.MissingBiosFiles -> {
+                    appContext.getString(R.string.game_loader_error_missing_bios, gameError.missingFiles)
+                }
+            }
+
+        return message
+    }
+
+    companion object {
+        // Options that mupen64plus-next only reads when the game is loaded (aspect ratio and screen size): changing
+        // them during the game has no effect until it starts again.
+        private val STARTUP_ONLY_OPTIONS =
+            setOf("mupen64plus-aspect", "mupen64plus-43screensize", "mupen64plus-169screensize")
+    }
+}
