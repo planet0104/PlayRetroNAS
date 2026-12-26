@@ -4,6 +4,7 @@ import android.content.Context
 import android.net.Uri
 import com.swordfish.lemuroid.lib.library.db.entity.Game
 import com.swordfish.lemuroid.lib.storage.smb.SmbStorageProvider
+import com.swordfish.lemuroid.lib.storage.smb.SmbUiSession
 import java.io.File
 import java.security.MessageDigest
 import kotlinx.coroutines.Dispatchers
@@ -20,11 +21,11 @@ object GamePreviewVideo {
         onProgress: suspend (Float) -> Unit = {},
     ): File? =
         withContext(Dispatchers.IO) {
-            val cacheFile = cacheFile(context, game)
-            if (cacheFile.exists() && cacheFile.length() > 0L) {
+            cachedFile(context, game)?.let {
                 onProgress(1f)
-                return@withContext cacheFile
+                return@withContext it
             }
+            val cacheFile = cacheFile(context, game)
             for (uri in candidates(game)) {
                 val copied = runCatching { copyToCache(context, uri, cacheFile, onProgress) }.getOrDefault(false)
                 if (copied) {
@@ -64,7 +65,7 @@ object GamePreviewVideo {
         val partFile = File(cacheFile.parentFile, cacheFile.name + ".part")
         val input =
             when (uri.scheme) {
-                SmbStorageProvider.SCHEME -> SmbStorageProvider(context).getInputStream(uri)
+                SmbStorageProvider.SCHEME -> SmbUiSession.media(context).getInputStream(uri)
                 "file" -> uri.path?.let { File(it).takeIf { file -> file.isFile }?.inputStream() }
                 "content" -> context.contentResolver.openInputStream(uri)
                 else -> null
@@ -114,7 +115,7 @@ object GamePreviewVideo {
     ): Long =
         when (uri.scheme) {
             SmbStorageProvider.SCHEME ->
-                runCatching { SmbStorageProvider(context).fileSize(uri) }.getOrDefault(0L)
+                runCatching { SmbUiSession.media(context).fileSize(uri) }.getOrDefault(0L)
             "file" -> uri.path?.let { File(it).takeIf { file -> file.isFile }?.length() } ?: 0L
             "content" ->
                 context.contentResolver.openAssetFileDescriptor(uri, "r")?.use { descriptor ->
@@ -122,6 +123,14 @@ object GamePreviewVideo {
                 } ?: 0L
             else -> 0L
         }
+
+    fun cachedFile(
+        context: Context,
+        game: Game,
+    ): File? {
+        val cacheFile = cacheFile(context, game)
+        return cacheFile.takeIf { it.exists() && it.length() > 0L }
+    }
 
     private fun cacheFile(
         context: Context,

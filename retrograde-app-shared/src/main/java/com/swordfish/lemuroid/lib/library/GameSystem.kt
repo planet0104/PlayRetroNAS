@@ -1388,12 +1388,27 @@ data class GameSystem(
             return SYSTEMS
                 .sortedByDescending { it.id.dbname.length }
                 .firstOrNull { system ->
-                    segments.any { segment ->
-                        segment == system.id.dbname ||
-                            segment.startsWith("${system.id.dbname} ") ||
-                            segment.startsWith("${system.id.dbname}-")
-                    }
+                    segments.any { segment -> segmentMatchesSystem(segment, system) }
                 }
+        }
+
+        private fun segmentMatchesSystem(
+            segment: String,
+            system: GameSystem,
+        ): Boolean {
+            val dbname = system.id.dbname
+            if (segment == dbname || segment.startsWith("$dbname ") || segment.startsWith("$dbname-")) {
+                return true
+            }
+            // Library folders are often named by the arcade set, not the internal core id.
+            if (system.id == SystemID.MAME2003PLUS) {
+                return segment == "_mame" ||
+                    segment == "mame" ||
+                    segment.startsWith("mame ") ||
+                    segment.startsWith("mame-") ||
+                    segment.startsWith("mame_")
+            }
+            return false
         }
 
         fun all() = SYSTEMS

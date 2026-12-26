@@ -13,6 +13,7 @@ interface CoreUpdater {
     suspend fun downloadCores(
         context: Context,
         coreIDs: List<CoreID>,
+        onProgress: ((bytesDone: Long, bytesTotal: Long) -> Unit)? = null,
     )
 
     interface CoreManagerApi {

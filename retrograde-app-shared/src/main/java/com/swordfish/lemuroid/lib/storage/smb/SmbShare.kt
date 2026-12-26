@@ -40,6 +40,7 @@ class SmbShare private constructor(
     val isConnected: Boolean
         get() = connection.isConnected && share.isConnected
 
+    @Synchronized
     fun list(directory: String): List<Entry> {
         return share.list(directory)
             .filter { it.fileName != "." && it.fileName != ".." }
@@ -59,6 +60,7 @@ class SmbShare private constructor(
      * Stream of a file of the share; closing it closes the file (the share stays open). It is read in blocks of
      * [READ_BUFFER_SIZE]: in small ones each read is a round trip to the server, which made identifying games slow.
      */
+    @Synchronized
     fun openRead(path: String): InputStream {
         val file =
             share.openFile(
@@ -71,9 +73,19 @@ class SmbShare private constructor(
             )
         val buffered = BufferedInputStream(file.inputStream, READ_BUFFER_SIZE)
         return object : FilterInputStream(buffered) {
+            override fun read(): Int = synchronized(this@SmbShare) { super.read() }
+
+            override fun read(
+                buffer: ByteArray,
+                offset: Int,
+                length: Int,
+            ): Int = synchronized(this@SmbShare) { super.read(buffer, offset, length) }
+
             override fun close() {
-                runCatching { super.close() }
-                file.close()
+                synchronized(this@SmbShare) {
+                    runCatching { super.close() }
+                    file.close()
+                }
             }
         }
     }
@@ -90,6 +102,7 @@ class SmbShare private constructor(
     }
 
     /** Size and last change of a file of the share, null when it doesn't exist. */
+    @Synchronized
     fun info(path: String): Entry? {
         if (!share.fileExists(path)) return null
         val information = share.getFileInformation(path)

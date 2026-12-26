@@ -24,7 +24,6 @@ import android.content.SharedPreferences
 import android.net.Uri
 import android.os.Build
 import com.swordfish.lemuroid.common.files.safeDelete
-import com.swordfish.lemuroid.common.kotlin.writeToFile
 import com.swordfish.lemuroid.lib.core.CoreUpdater
 import com.swordfish.lemuroid.lib.core.assetsmanager.PPSSPPAssetsManager
 import com.swordfish.lemuroid.lib.library.CoreID
@@ -65,12 +64,13 @@ class CoreUpdaterImpl(
     override suspend fun downloadCores(
         context: Context,
         coreIDs: List<CoreID>,
+        onProgress: ((bytesDone: Long, bytesTotal: Long) -> Unit)?,
     ) {
         val sharedPreferences = SharedPreferencesHelper.getSharedPreferences(context.applicationContext)
         downloadMutex.withLock {
             coreIDs.asFlow()
-                .onEach { retrieveAssets(context, it, sharedPreferences) }
-                .onEach { retrieveFile(context, it) }
+                .onEach { retrieveAssets(context, it, sharedPreferences, onProgress) }
+                .onEach { retrieveFile(context, it, onProgress) }
                 .collect()
         }
     }
@@ -78,19 +78,21 @@ class CoreUpdaterImpl(
     private suspend fun retrieveFile(
         context: Context,
         coreID: CoreID,
+        onProgress: ((bytesDone: Long, bytesTotal: Long) -> Unit)?,
     ) {
         findBundledLibrary(context, coreID)
-            ?: downloadCoreFromNas(context, coreID)
-            ?: downloadCoreFromGithub(coreID)
+            ?: downloadCoreFromNas(context, coreID, onProgress)
+            ?: downloadCoreFromGithub(coreID, onProgress)
     }
 
     private suspend fun retrieveAssets(
         context: Context,
         coreID: CoreID,
         sharedPreferences: SharedPreferences,
+        onProgress: ((bytesDone: Long, bytesTotal: Long) -> Unit)?,
     ) {
         if (coreID == CoreID.PPSSPP) {
-            retrievePpssppAssetsFromNas(context, sharedPreferences)
+            retrievePpssppAssetsFromNas(context, sharedPreferences, onProgress)
         }
         CoreID.getAssetManager(coreID)
             .retrieveAssetsIfNeeded(api, directoriesManager, sharedPreferences)
@@ -99,6 +101,7 @@ class CoreUpdaterImpl(
     private suspend fun retrievePpssppAssetsFromNas(
         context: Context,
         sharedPreferences: SharedPreferences,
+        onProgress: ((bytesDone: Long, bytesTotal: Long) -> Unit)?,
     ) {
         val assetsManager = PPSSPPAssetsManager()
         if (!assetsManager.needsUpdate(directoriesManager, sharedPreferences)) {
@@ -109,7 +112,7 @@ class CoreUpdaterImpl(
         try {
             val copied =
                 withContext(Dispatchers.IO) {
-                    NasCoreStore(context.applicationContext).copyPpssppAssets(tempFile)
+                    NasCoreStore(context.applicationContext).copyPpssppAssets(tempFile, onProgress)
                 }
             if (!copied) {
                 return
@@ -126,6 +129,7 @@ class CoreUpdaterImpl(
     private suspend fun downloadCoreFromNas(
         context: Context,
         coreID: CoreID,
+        onProgress: ((bytesDone: Long, bytesTotal: Long) -> Unit)?,
     ): File? {
         val mainCoresDirectory = directoriesManager.getCoresDirectory()
         val coresDirectory =
@@ -155,7 +159,7 @@ class CoreUpdaterImpl(
                 tempFile.safeDelete()
                 val copied =
                     withContext(Dispatchers.IO) {
-                        nasCoreStore.copyCore(CORES_VERSION, abi, libFileName, tempFile)
+                        nasCoreStore.copyCore(CORES_VERSION, abi, libFileName, tempFile, onProgress)
                     }
                 if (!copied) {
                     continue
@@ -174,7 +178,10 @@ class CoreUpdaterImpl(
         return null
     }
 
-    private suspend fun downloadCoreFromGithub(coreID: CoreID): File {
+    private suspend fun downloadCoreFromGithub(
+        coreID: CoreID,
+        onProgress: ((bytesDone: Long, bytesTotal: Long) -> Unit)?,
+    ): File {
         Timber.i("Downloading core $coreID from github")
 
         val mainCoresDirectory = directoriesManager.getCoresDirectory()
@@ -207,7 +214,7 @@ class CoreUpdaterImpl(
         val tempFile = File(coresDirectory, "$libFileName$TEMP_SUFFIX")
         try {
             tempFile.safeDelete()
-            downloadFile(uri, tempFile)
+            downloadFile(uri, tempFile, onProgress)
             verifyCore(abi, libFileName, tempFile)
             if (!tempFile.renameTo(destFile)) {
                 throw IOException("Unable to move downloaded core to ${destFile.name}")
@@ -223,6 +230,7 @@ class CoreUpdaterImpl(
     private suspend fun downloadFile(
         uri: Uri,
         destFile: File,
+        onProgress: ((bytesDone: Long, bytesTotal: Long) -> Unit)?,
     ) {
         val response = api.downloadFile(uri.toString())
 
@@ -232,7 +240,29 @@ class CoreUpdaterImpl(
         }
 
         val body = response.body() ?: throw IOException("Empty core download")
-        body.writeToFile(destFile)
+        val total = response.headers()["Content-Length"]?.toLongOrNull() ?: -1L
+        body.use { input ->
+            destFile.outputStream().use { output ->
+                val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
+                var copied = 0L
+                var lastReportAt = 0L
+                if (total > 0L) onProgress?.invoke(0L, total)
+                while (true) {
+                    val read = input.read(buffer)
+                    if (read < 0) break
+                    output.write(buffer, 0, read)
+                    copied += read
+                    val now = System.currentTimeMillis()
+                    if (total > 0L && (copied >= total || now - lastReportAt >= 200L)) {
+                        lastReportAt = now
+                        onProgress?.invoke(copied, total)
+                    }
+                }
+            }
+        }
+        if (total > 0L && destFile.length() != total) {
+            throw IOException("Incomplete core download")
+        }
     }
 
     /** Cores are native code: only files identical to the ones published for this version are accepted. */

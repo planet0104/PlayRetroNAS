@@ -8,7 +8,6 @@ import androidx.lifecycle.viewModelScope
 import com.swordfish.lemuroid.app.shared.coreoptions.CoreOption
 import com.swordfish.lemuroid.app.shared.coreoptions.CoreOptionsScope
 import com.swordfish.lemuroid.app.shared.coreoptions.LemuroidCoreOption
-import com.swordfish.lemuroid.app.shared.library.LibraryIndexScheduler
 import com.swordfish.lemuroid.app.shared.library.PendingOperationsMonitor
 import com.swordfish.lemuroid.lib.core.CoreOptionsCache
 import com.swordfish.lemuroid.lib.core.CoreVariable
@@ -48,7 +47,6 @@ class CoresSelectionViewModel(
     ) {
         viewModelScope.launch {
             coresSelection.updateCoreConfigForSystem(system, coreConfig.coreID)
-            LibraryIndexScheduler.scheduleCoreUpdate(context)
         }
     }
 
@@ -67,7 +65,6 @@ class CoresSelectionViewModel(
     ) {
         viewModelScope.launch {
             coresSelection.updateCoreConfigForGame(gameId, coreConfig.coreID)
-            LibraryIndexScheduler.scheduleCoreUpdate(context)
         }
     }
 

@@ -18,7 +18,9 @@ object TVHelper {
                 !packageManager.hasSystemFeature("android.hardware.type.automotive"),
             ).all { it }
 
-        val isNotLegacyStorage = !Environment.isExternalStorageLegacy()
+        // isExternalStorageLegacy() was added in Android 10. Before that, shared storage is always legacy.
+        val isNotLegacyStorage =
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && !Environment.isExternalStorageLegacy()
 
         return isStandardHardware || isNotLegacyStorage
     }

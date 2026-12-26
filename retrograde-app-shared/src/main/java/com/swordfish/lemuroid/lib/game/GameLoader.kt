@@ -22,6 +22,7 @@ package com.swordfish.lemuroid.lib.game
 import android.content.Context
 import android.os.Build
 import com.swordfish.lemuroid.lib.bios.BiosManager
+import com.swordfish.lemuroid.lib.core.CoreUpdater
 import com.swordfish.lemuroid.lib.core.CoreVariable
 import com.swordfish.lemuroid.lib.core.CoreVariablesManager
 import com.swordfish.lemuroid.lib.library.CoreID
@@ -54,9 +55,14 @@ class GameLoader(
     private val directoriesManager: DirectoriesManager,
     private val biosManager: BiosManager,
     private val desmumeMigrationHandler: DesmumeMigrationHandler,
+    private val coreUpdater: CoreUpdater,
 ) {
     sealed class LoadingState {
-        object LoadingCore : LoadingState()
+        data class LoadingCore(
+            val bytesDone: Long = 0,
+            val bytesTotal: Long = 0,
+            val startedAtMs: Long = 0,
+        ) : LoadingState()
 
         data class LoadingGame(
             val bytesDone: Long = 0,
@@ -76,13 +82,31 @@ class GameLoader(
     ): Flow<LoadingState> =
         channelFlow {
             try {
-                send(LoadingState.LoadingCore)
+                val coreStartedAt = System.currentTimeMillis()
+                send(LoadingState.LoadingCore(startedAtMs = coreStartedAt))
 
                 val system = GameSystem.findById(game.systemId)
 
                 if (!isArchitectureSupported(systemCoreConfig)) {
                     throw GameLoaderException(GameLoaderError.UnsupportedArchitecture)
                 }
+
+                // The core is fetched only for the game being opened, not while the library is scanned.
+                var lastCoreProgressAt = 0L
+                runCatching {
+                    coreUpdater.downloadCores(appContext, listOf(systemCoreConfig.coreID)) { done, total ->
+                        val now = System.currentTimeMillis()
+                        if (done < total && now - lastCoreProgressAt < PROGRESS_INTERVAL_MS) return@downloadCores
+                        lastCoreProgressAt = now
+                        trySend(
+                            LoadingState.LoadingCore(
+                                bytesDone = done,
+                                bytesTotal = total,
+                                startedAtMs = coreStartedAt,
+                            ),
+                        )
+                    }
+                }.getOrElse { throw GameLoaderException(GameLoaderError.LoadCore) }
 
                 val coreLibrary =
                     runCatching {

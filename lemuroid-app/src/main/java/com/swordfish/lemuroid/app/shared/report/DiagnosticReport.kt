@@ -177,6 +177,15 @@ object DiagnosticReport {
     ): String? =
         withContext(Dispatchers.IO) {
             runCatching {
+                // MediaStore.Downloads starts at Android 10. Older systems keep the report in the app folder.
+                if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
+                    val directory =
+                        context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS) ?: return@runCatching null
+                    directory.mkdirs()
+                    File(directory, fileName()).writeText(report)
+                    recordSent(context)
+                    return@runCatching directory.absolutePath
+                }
                 val values =
                     ContentValues().apply {
                         put(MediaStore.Downloads.DISPLAY_NAME, fileName())

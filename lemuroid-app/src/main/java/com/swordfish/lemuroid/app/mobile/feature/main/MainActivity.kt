@@ -237,7 +237,6 @@ class MainActivity : RetrogradeComponentActivity(), BusyActivity {
                         HomeViewModel.Factory(
                             applicationContext,
                             retrogradeDb,
-                            coresSelection,
                         ),
                 )
             val searchState = searchViewModel.searchState.collectAsState(SearchViewModel.UIState.Idle).value

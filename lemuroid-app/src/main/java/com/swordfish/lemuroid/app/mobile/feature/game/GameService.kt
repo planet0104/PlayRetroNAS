@@ -3,6 +3,7 @@ package com.swordfish.lemuroid.app.mobile.feature.game
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
+import android.os.Build
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.app.ServiceCompat
 import com.swordfish.lemuroid.app.mobile.shared.NotificationsManager
@@ -48,11 +49,17 @@ class GameService : DaggerService() {
             intent.getParcelableExtra<Intent>(EXTRA_GAME_ACTIVITY_INTENT)
                 ?: return
         val notification = NotificationsManager(applicationContext).gameRunningNotification(gameIntent)
+        val serviceType =
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC
+            } else {
+                0
+            }
         ServiceCompat.startForeground(
             this,
             NotificationsManager.GAME_RUNNING_NOTIFICATION_ID,
             notification,
-            ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC,
+            serviceType,
         )
     }
 

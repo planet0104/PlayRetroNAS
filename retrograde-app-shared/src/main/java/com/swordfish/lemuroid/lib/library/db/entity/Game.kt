@@ -54,6 +54,9 @@ data class Game(
     // Size and modification date of the file when it was last identified, to detect replaced files on rescan.
     val fileSize: Long? = null,
     val fileLastModified: Long? = null,
+    // Pegasus collection sort-by, then the game sort-by inside that collection.
+    val collectionSort: Int? = null,
+    val sortBy: Int? = null,
 ) : Serializable {
 
     fun displayName(): String = customName ?: title

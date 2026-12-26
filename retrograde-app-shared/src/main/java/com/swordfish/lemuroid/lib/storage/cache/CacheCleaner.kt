@@ -66,6 +66,7 @@ object CacheCleaner {
                     File(appContext.cacheDir, LocalStorageProvider.LOCAL_STORAGE_CACHE_SUBFOLDER).walkBottomUp(),
                     File(appContext.cacheDir, SmbStorageProvider.SMB_CACHE_SUBFOLDER).walkBottomUp(),
                     File(appContext.cacheDir, PREVIEW_VIDEO_CACHE).walkBottomUp(),
+                    File(appContext.cacheDir, PREVIEW_DETAILS_CACHE).walkBottomUp(),
                     File(appContext.cacheDir, SMB_COVER_CACHE).walkBottomUp(),
                     File(appContext.cacheDir, IMAGE_CACHE).walkBottomUp(),
                 )
@@ -108,6 +109,7 @@ object CacheCleaner {
     private fun retrieveLastAccess(file: File) = Os.lstat(file.absolutePath).st_atime
 
     private const val PREVIEW_VIDEO_CACHE = "preview-videos"
+    private const val PREVIEW_DETAILS_CACHE = "preview-details"
     private const val SMB_COVER_CACHE = "smb-covers"
     private const val IMAGE_CACHE = "image_cache"
 }

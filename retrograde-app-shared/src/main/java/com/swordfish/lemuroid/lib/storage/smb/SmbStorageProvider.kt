@@ -2,6 +2,7 @@ package com.swordfish.lemuroid.lib.storage.smb
 
 import android.content.Context
 import android.net.Uri
+import android.os.Build
 import androidx.leanback.preference.LeanbackPreferenceFragment
 import com.swordfish.lemuroid.common.kotlin.extractEntryToFile
 import com.swordfish.lemuroid.lib.R
@@ -15,12 +16,12 @@ import com.swordfish.lemuroid.lib.storage.IgnoredFolders
 import com.swordfish.lemuroid.lib.storage.RomFiles
 import com.swordfish.lemuroid.lib.storage.StorageFile
 import com.swordfish.lemuroid.lib.storage.StorageProvider
-import com.swordfish.lemuroid.lib.storage.local.DocumentFileParser
 import com.swordfish.lemuroid.lib.storage.local.GameCacheUtils
 import com.swordfish.lemuroid.lib.storage.local.StorageAccessFrameworkProvider
 import java.io.File
 import java.io.IOException
 import java.io.InputStream
+import java.util.zip.ZipFile
 import java.util.zip.ZipInputStream
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
@@ -87,8 +88,15 @@ class SmbStorageProvider(private val context: Context) : StorageProvider {
         }
     }
 
-    override fun getStorageFile(baseStorageFile: BaseStorageFile): StorageFile? {
-        return DocumentFileParser.parseDocumentFile(context, baseStorageFile) { getInputStream(it) }
+    override fun getStorageFile(baseStorageFile: BaseStorageFile): StorageFile {
+        // Library scan uses the share listing: name, size and path. Reading the whole ROM to compute a CRC
+        // would pull every unmatched zip across the network. Content checks belong to game launch.
+        return StorageFile(
+            name = baseStorageFile.name,
+            size = baseStorageFile.size,
+            uri = baseStorageFile.uri,
+            path = baseStorageFile.path,
+        )
     }
 
     override fun getInputStream(uri: Uri): InputStream? {
@@ -153,8 +161,10 @@ class SmbStorageProvider(private val context: Context) : StorageProvider {
         val isZip = zipName?.endsWith(".zip", ignoreCase = true) == true
         val arcade = game.systemId == "fbneo" || game.systemId == "mame2003plus"
         val consoleZip = isZip && !arcade && dataFiles.isEmpty()
+        // Proxy file descriptors, used to read a game straight from the share, start at Android 8.
+        val useVirtualFiles = allowVirtualFiles && Build.VERSION.SDK_INT >= Build.VERSION_CODES.O
 
-        beginDownloadProgress(bytesStillNeeded(game, dataFiles, uri, arcade, consoleZip, allowVirtualFiles))
+        beginDownloadProgress(bytesStillNeeded(game, dataFiles, uri, arcade, consoleZip, useVirtualFiles))
         try {
             if (arcade) {
                 ensureNeoGeoBios(uri)
@@ -164,7 +174,7 @@ class SmbStorageProvider(private val context: Context) : StorageProvider {
                 return RomFiles.Standard(listOf(extractConsoleZip(uri, game)))
             }
 
-            if (allowVirtualFiles) {
+            if (useVirtualFiles) {
                 val config = requireConfig()
                 val gameEntry = virtualEntry(config, game.fileName, uri)
                 val dataEntries = dataFiles.map { virtualEntry(config, it.fileName, Uri.parse(it.fileUri)) }
@@ -172,12 +182,17 @@ class SmbStorageProvider(private val context: Context) : StorageProvider {
             }
 
             val gameFile = copyToCache(uri, GameCacheUtils.getCacheFileForGame(SMB_CACHE_SUBFOLDER, context, game))
+            verifyDownloadedGame(gameFile, game.fileSize ?: sizeOrRemote(uri, 0L))
             val dataEntries =
                 dataFiles.map {
-                    copyToCache(
-                        Uri.parse(it.fileUri),
-                        GameCacheUtils.getDataFileForGame(SMB_CACHE_SUBFOLDER, context, game, it),
-                    )
+                    val dataUri = Uri.parse(it.fileUri)
+                    val dataFile =
+                        copyToCache(
+                            dataUri,
+                            GameCacheUtils.getDataFileForGame(SMB_CACHE_SUBFOLDER, context, game, it),
+                        )
+                    verifyDownloadedGame(dataFile, sizeOrRemote(dataUri, 0L))
+                    dataFile
                 }
             return RomFiles.Standard(listOf(gameFile) + dataEntries)
         } finally {
@@ -273,6 +288,7 @@ class SmbStorageProvider(private val context: Context) : StorageProvider {
         val zipFile = File(cacheDir, "$zipName.download")
         try {
             copyToCache(uri, zipFile)
+            verifyDownloadedGame(zipFile, game.fileSize ?: sizeOrRemote(uri, 0L))
             val entryName = findConsoleRomEntry(zipFile, game)
             val cacheFile =
                 GameCacheUtils.getCacheFileForGame(
@@ -354,6 +370,7 @@ class SmbStorageProvider(private val context: Context) : StorageProvider {
                     true
                 }.getOrDefault(false)
             if (copied && biosFile.exists() && biosFile.length() > 0L) {
+                verifyDownloadedGame(biosFile, biosFile.length())
                 downloadDone += biosFile.length()
                 reportDownload(0L)
                 return
@@ -386,6 +403,28 @@ class SmbStorageProvider(private val context: Context) : StorageProvider {
             partFile.delete()
         }
         return cacheFile
+    }
+
+    // Checked when the game is opened, after the file is on the device. Scanning only uses the name and path.
+    private fun verifyDownloadedGame(
+        file: File,
+        expectedSize: Long,
+    ) {
+        if (!file.isFile || file.length() <= 0L) {
+            throw IOException("Downloaded game is empty: ${file.name}")
+        }
+        if (expectedSize > 0L && file.length() != expectedSize) {
+            file.delete()
+            throw IOException("Downloaded game size mismatch: ${file.name}")
+        }
+        if (file.extension.equals("zip", ignoreCase = true)) {
+            ZipFile(file).use { zip ->
+                if (!zip.entries().hasMoreElements()) {
+                    file.delete()
+                    throw IOException("Downloaded zip has no entries: ${file.name}")
+                }
+            }
+        }
     }
 
     private fun copyStream(

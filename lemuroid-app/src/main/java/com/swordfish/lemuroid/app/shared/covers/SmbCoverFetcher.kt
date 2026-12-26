@@ -10,7 +10,10 @@ import coil.fetch.Fetcher
 import coil.fetch.SourceResult
 import coil.request.Options
 import com.swordfish.lemuroid.lib.storage.smb.SmbStorageProvider
+import com.swordfish.lemuroid.lib.storage.smb.SmbUiSession
 import java.io.File
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import okio.FileSystem
 import okio.Path.Companion.toOkioPath
 
@@ -23,18 +26,23 @@ class SmbCoverFetcher(
     override suspend fun fetch(): FetchResult {
         val cacheFile = cacheFileFor(context, uri)
         if (!cacheFile.exists() || cacheFile.length() == 0L) {
-            cacheFile.parentFile?.mkdirs()
-            val stream = provider.getInputStream(uri) ?: error("Cannot open cover $uri")
-            val partFile = File(cacheFile.parentFile, cacheFile.name + ".part")
-            try {
-                stream.use { input ->
-                    partFile.outputStream().use { output -> input.copyTo(output) }
+            // One cover at a time: the shared SMB connection stalls when many cards download together.
+            downloadMutex.withLock {
+                if (!cacheFile.exists() || cacheFile.length() == 0L) {
+                    cacheFile.parentFile?.mkdirs()
+                    val stream = provider.getInputStream(uri) ?: error("Cannot open cover $uri")
+                    val partFile = File(cacheFile.parentFile, cacheFile.name + ".part")
+                    try {
+                        stream.use { input ->
+                            partFile.outputStream().use { output -> input.copyTo(output) }
+                        }
+                        if (!partFile.renameTo(cacheFile)) {
+                            partFile.copyTo(cacheFile, overwrite = true)
+                        }
+                    } finally {
+                        partFile.delete()
+                    }
                 }
-                if (!partFile.renameTo(cacheFile)) {
-                    partFile.copyTo(cacheFile, overwrite = true)
-                }
-            } finally {
-                partFile.delete()
             }
         }
         return SourceResult(
@@ -66,7 +74,7 @@ class SmbCoverFetcher(
 
     private class Loader(context: Context) {
         private val appContext = context.applicationContext
-        private val provider = SmbStorageProvider(appContext)
+        private val provider = SmbUiSession.covers(appContext)
 
         fun create(
             uri: Uri,
@@ -78,6 +86,8 @@ class SmbCoverFetcher(
     }
 
     companion object {
+        private val downloadMutex = Mutex()
+
         fun cacheFileFor(
             context: Context,
             uri: Uri,

@@ -1,6 +1,7 @@
 package com.swordfish.lemuroid.app.shared.rumble
 
 import android.content.Context
+import android.os.Build
 import android.os.VibrationEffect
 import android.os.Vibrator
 import android.view.InputDevice
@@ -81,9 +82,11 @@ class RumbleManager(
 
         if (amplitude == 0) return
 
-        if (vibrator.hasAmplitudeControl()) {
+        // Amplitude control and VibrationEffect start at Android 8.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && vibrator.hasAmplitudeControl()) {
             vibrator.vibrate(VibrationEffect.createOneShot(MAX_RUMBLE_DURATION_MS, amplitude))
         } else if (amplitude > LEGACY_MIN_RUMBLE_STRENGTH) {
+            @Suppress("DEPRECATION")
             vibrator.vibrate(MAX_RUMBLE_DURATION_MS)
         }
     }

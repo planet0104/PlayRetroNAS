@@ -62,6 +62,14 @@ object Migrations {
             }
         }
 
+    val VERSION_11_12: Migration =
+        object : Migration(11, 12) {
+            override fun migrate(database: SupportSQLiteDatabase) {
+                database.execSQL("ALTER TABLE games ADD COLUMN collectionSort INTEGER DEFAULT NULL")
+                database.execSQL("ALTER TABLE games ADD COLUMN sortBy INTEGER DEFAULT NULL")
+            }
+        }
+
     private fun migrateGamesTableToVersion10(
         database: SupportSQLiteDatabase,
     ) {

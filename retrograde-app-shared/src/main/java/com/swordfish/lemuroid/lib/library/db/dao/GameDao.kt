@@ -77,19 +77,46 @@ interface GameDao {
     @Query("SELECT * FROM games WHERE lastPlayedAt IS NOT NULL ORDER BY lastPlayedAt ASC LIMIT :limit")
     fun selectLeastRecentlyPlayed(limit: Int): Flow<List<Game>>
 
-    @Query("SELECT * FROM games WHERE systemId = :systemId ORDER BY COALESCE(customName, title) ASC, id DESC")
+    @Query("SELECT * FROM games")
+    suspend fun selectAll(): List<Game>
+
+    @Query("SELECT COUNT(*) FROM games WHERE sortBy IS NOT NULL")
+    suspend fun countSorted(): Int
+
+    @Query(
+        """
+        SELECT * FROM games WHERE systemId = :systemId
+        ORDER BY collectionSort IS NULL, collectionSort ASC, sortBy IS NULL, sortBy ASC,
+            COALESCE(customName, title) ASC, id DESC
+        """,
+    )
     fun selectBySystem(systemId: String): PagingSource<Int, Game>
 
-    @Query("SELECT * FROM games WHERE systemId = :systemId ORDER BY COALESCE(customName, title) ASC, id ASC")
+    @Query(
+        """
+        SELECT * FROM games WHERE systemId = :systemId
+        ORDER BY collectionSort IS NULL, collectionSort ASC, sortBy IS NULL, sortBy ASC,
+            COALESCE(customName, title) ASC, id ASC
+        """,
+    )
     fun observeBySystem(systemId: String): Flow<List<Game>>
 
-    @Query("SELECT * FROM games WHERE systemId IN (:systemIds) ORDER BY COALESCE(customName, title) ASC, id DESC")
+    @Query(
+        """
+        SELECT * FROM games WHERE systemId IN (:systemIds)
+        ORDER BY collectionSort IS NULL, collectionSort ASC, sortBy IS NULL, sortBy ASC,
+            COALESCE(customName, title) ASC, id DESC
+        """,
+    )
     fun selectBySystems(systemIds: List<String>): PagingSource<Int, Game>
 
-    // Names in the order of selectBySystem/selectBySystems: the TV alphabet bar finds the position of each letter.
+    // Names in the same order as selectBySystem/selectBySystems.
     @Query(
-        "SELECT COALESCE(customName, title) FROM games WHERE systemId IN (:systemIds) " +
-            "ORDER BY COALESCE(customName, title) ASC, id DESC",
+        """
+        SELECT COALESCE(customName, title) FROM games WHERE systemId IN (:systemIds)
+        ORDER BY collectionSort IS NULL, collectionSort ASC, sortBy IS NULL, sortBy ASC,
+            COALESCE(customName, title) ASC, id DESC
+        """,
     )
     fun selectNamesBySystems(systemIds: List<String>): Flow<List<String>>
 

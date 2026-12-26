@@ -135,7 +135,6 @@ fun HomeScreen(
                 permissionsLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
             }
         },
-        onEnableMicrophoneClicked = { permissionsLauncher.launch(Manifest.permission.RECORD_AUDIO) },
         onSetDirectoryClicked = { viewModel.changeLocalStorageFolder(context) },
     )
 }
@@ -149,7 +148,6 @@ private fun HomeLibrary(
     onGameClick: (Game) -> Unit,
     onGameLongClick: (Game) -> Unit,
     onEnableNotificationsClicked: () -> Unit,
-    onEnableMicrophoneClicked: () -> Unit,
     onSetDirectoryClicked: () -> Unit,
 ) {
     val focusRequester = remember { FocusRequester() }
@@ -228,14 +226,6 @@ private fun HomeLibrary(
         if (state.showNoGamesCard) {
             EmptyLibraryCard(enabled = !state.indexInProgress, onSetDirectory = onSetDirectoryClicked)
             return@Column
-        }
-        if (state.showNoMicrophonePermissionCard) {
-            HomeNotification(
-                titleId = R.string.home_microphone_title,
-                messageId = R.string.home_microphone_message,
-                actionId = R.string.home_microphone_action,
-                onAction = onEnableMicrophoneClicked,
-            )
         }
 
         BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
@@ -378,13 +368,22 @@ private fun GamePreviewPane(
         logoFailed = false
         loading = game != null
         if (game == null) return@LaunchedEffect
+        val cachedVideo = GamePreviewVideo.cachedFile(context.applicationContext, game)
+        if (cachedVideo != null) {
+            videoFile = cachedVideo
+            progress = 1f
+            loading = false
+        }
         details = GamePreviewDetailsLoader.load(context.applicationContext, game)
-        delay(250)
-        videoFile =
-            GamePreviewVideo.localFile(context.applicationContext, game) { value ->
-                withContext(Dispatchers.Main.immediate) { progress = value }
-            }
-        loading = false
+        if (cachedVideo == null) {
+            // Let the visible cards start their covers before the preview video takes the network.
+            delay(1200)
+            videoFile =
+                GamePreviewVideo.localFile(context.applicationContext, game) { value ->
+                    withContext(Dispatchers.Main.immediate) { progress = value }
+                }
+            loading = false
+        }
     }
 
     val showLoading = game != null && (loading || (videoFile != null && !videoReady))
@@ -524,7 +523,7 @@ private fun PreviewVideo(
         update = { view ->
             view.setOnPreparedListener { player ->
                 player.isLooping = true
-                player.setVolume(0f, 0f)
+                player.setVolume(1f, 1f)
                 view.start()
                 onReady()
             }

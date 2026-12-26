@@ -30,6 +30,7 @@ import com.swordfish.lemuroid.lib.library.db.entity.DataFile
 import com.swordfish.lemuroid.lib.library.db.entity.Game
 import com.swordfish.lemuroid.lib.library.metadata.GameMetadata
 import com.swordfish.lemuroid.lib.library.metadata.GameMetadataProvider
+import com.swordfish.lemuroid.lib.library.metadata.PegasusSortSync
 import com.swordfish.lemuroid.lib.storage.BaseStorageFile
 import com.swordfish.lemuroid.lib.storage.DirectoriesManager
 import com.swordfish.lemuroid.lib.storage.GroupedStorageFiles
@@ -65,6 +66,7 @@ class LemuroidLibrary(
     private val coresSelection: CoresSelection,
     private val coreVariablesManager: CoreVariablesManager,
     private val unrecognizedFiles: UnrecognizedFilesStore,
+    private val appContext: android.content.Context,
 ) {
     /** Progress of an indexing: [processed] of [total] files. [total] is null while the files are being listed. */
     data class IndexProgress(val processed: Int, val total: Int?)
@@ -90,6 +92,8 @@ class LemuroidLibrary(
             }
             unrecognizedFiles.finishScan(completed)
             parsedFiles.clear()
+            runCatching { PegasusSortSync(appContext, retrogradedb).apply() }
+                .onFailure { Timber.e(it, "Pegasus sort update failed") }
         }
 
         val executionTime = System.currentTimeMillis() - startedAtMs

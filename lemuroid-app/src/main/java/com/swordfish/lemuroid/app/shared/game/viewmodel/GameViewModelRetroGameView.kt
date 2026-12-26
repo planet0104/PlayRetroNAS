@@ -1,8 +1,6 @@
 package com.swordfish.lemuroid.app.shared.game.viewmodel
 
 import android.content.Context
-import android.content.pm.PackageManager
-import androidx.core.content.ContextCompat
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
@@ -117,13 +115,7 @@ class GameViewModelRetroGameView(
         val directLoad = settingsManager.allowDirectGameLoad()
         val enableImmersiveMode = settingsManager.enableImmersiveMode()
 
-        val hasMicrophonePermission =
-            ContextCompat.checkSelfPermission(
-                applicationContext,
-                android.Manifest.permission.RECORD_AUDIO,
-            ) == PackageManager.PERMISSION_GRANTED
-
-        val enableMicrophone = systemCoreConfig.supportsMicrophone && hasMicrophonePermission
+        val enableMicrophone = false
 
         val loadingStatesFlow =
             gameLoader.load(
@@ -169,6 +161,13 @@ class GameViewModelRetroGameView(
                             retroViewData = retroViewData,
                         )
                     } else if (loadingState is GameLoader.LoadingState.LoadingGame) {
+                        GameState.Loading(
+                            message = getLoadingMessage(loadingState),
+                            bytesDone = loadingState.bytesDone,
+                            bytesTotal = loadingState.bytesTotal,
+                            startedAtMs = loadingState.startedAtMs,
+                        )
+                    } else if (loadingState is GameLoader.LoadingState.LoadingCore) {
                         GameState.Loading(
                             message = getLoadingMessage(loadingState),
                             bytesDone = loadingState.bytesDone,

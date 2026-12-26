@@ -3,7 +3,7 @@ object deps {
     object android {
         const val targetSdkVersion  = 36
         const val compileSdkVersion = 36
-        const val minSdkVersion     = 29 // Android 10
+        const val minSdkVersion     = 25 // Android 7.1
         const val buildToolsVersion = "36.0.0"
 
         // NDK for the native code built in the project (LibretroDroid): r28+ gives 16 KB page aligned libraries.

@@ -8,6 +8,7 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.drawable.Icon
 import android.net.Uri
+import android.os.Build
 import com.swordfish.lemuroid.app.shared.covers.CoverUtils
 import com.swordfish.lemuroid.app.shared.deeplink.DeepLink
 import com.swordfish.lemuroid.common.bitmap.cropToSquare
@@ -29,6 +30,8 @@ class ShortcutsGenerator(
     private val thumbnailsApi = retrofit.create(ThumbnailsApi::class.java)
 
     suspend fun pinShortcutForGame(game: Game) {
+        // Pinning a shortcut starts at Android 8.
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
         val shortcutManager = appContext.getSystemService(ShortcutManager::class.java)!!
         val bitmap = retrieveBitmap(game)
 
@@ -76,7 +79,8 @@ class ShortcutsGenerator(
     }
 
     fun supportShortcuts(): Boolean {
-        val shortcutManager = appContext.getSystemService(ShortcutManager::class.java)!!
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return false
+        val shortcutManager = appContext.getSystemService(ShortcutManager::class.java) ?: return false
         return shortcutManager.isRequestPinShortcutSupported
     }
 

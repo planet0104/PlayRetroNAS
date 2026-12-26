@@ -13,17 +13,28 @@ import com.swordfish.lemuroid.app.shared.startup.GameProcessInitializer
 import com.swordfish.lemuroid.app.shared.startup.MainProcessInitializer
 import com.swordfish.lemuroid.app.utils.android.isMainProcess
 import com.swordfish.lemuroid.ext.feature.context.ContextHandler
+import com.swordfish.lemuroid.common.coroutines.safeLaunch
 import com.swordfish.lemuroid.lib.injection.HasWorkerInjector
+import com.swordfish.lemuroid.lib.library.db.RetrogradeDatabase
+import com.swordfish.lemuroid.lib.library.metadata.PegasusSortSync
 import dagger.android.AndroidInjector
 import dagger.android.DispatchingAndroidInjector
 import dagger.android.support.DaggerApplication
 import javax.inject.Inject
+import kotlinx.coroutines.DelicateCoroutinesApi
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.GlobalScope
+import kotlinx.coroutines.withContext
 
 class LemuroidApplication : DaggerApplication(), HasWorkerInjector, ImageLoaderFactory {
     @Inject
     lateinit var workerInjector: DispatchingAndroidInjector<ListenableWorker>
 
+    @Inject
+    lateinit var retrogradeDb: RetrogradeDatabase
+
     @SuppressLint("CheckResult")
+    @OptIn(DelicateCoroutinesApi::class)
     override fun onCreate() {
         super.onCreate()
 
@@ -38,6 +49,12 @@ class LemuroidApplication : DaggerApplication(), HasWorkerInjector, ImageLoaderF
 
         if (isMainProcess()) {
             CoverRatioCache.init(this)
+            // Existing libraries keep their games. After an update, fill sort-by from metadata without a rescan.
+            GlobalScope.safeLaunch {
+                withContext(Dispatchers.IO) {
+                    PegasusSortSync(this@LemuroidApplication, retrogradeDb).applyIfNeeded()
+                }
+            }
         }
 
         DynamicColors.applyToActivitiesIfAvailable(this)

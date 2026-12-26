@@ -11,7 +11,8 @@ class MainProcessInitializer : Initializer<Unit> {
     override fun create(context: Context) {
         Timber.i("Requested initialization of main process tasks")
         SaveSyncWork.enqueueAutoWork(context, 0)
-        LibraryIndexScheduler.scheduleCoreUpdate(context)
+        // Cores are downloaded when a game is opened, not while the library is scanned.
+        LibraryIndexScheduler.cancelCoreUpdate(context)
     }
 
     override fun dependencies(): List<Class<out Initializer<*>>> {

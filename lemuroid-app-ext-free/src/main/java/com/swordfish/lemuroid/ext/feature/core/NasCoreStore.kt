@@ -22,18 +22,23 @@ class NasCoreStore(context: Context) {
         abi: String,
         libFileName: String,
         destFile: File,
+        onProgress: ((bytesDone: Long, bytesTotal: Long) -> Unit)? = null,
     ): Boolean {
         val relative = listOf(CORES_FOLDER, version, abi, libFileName)
-        return copyFirstExisting(relative, destFile)
+        return copyFirstExisting(relative, destFile, onProgress)
     }
 
-    fun copyPpssppAssets(destFile: File): Boolean {
-        return copyFirstExisting(listOf(CORES_FOLDER, PPSSPP_ASSETS_FILE), destFile)
+    fun copyPpssppAssets(
+        destFile: File,
+        onProgress: ((bytesDone: Long, bytesTotal: Long) -> Unit)? = null,
+    ): Boolean {
+        return copyFirstExisting(listOf(CORES_FOLDER, PPSSPP_ASSETS_FILE), destFile, onProgress)
     }
 
     private fun copyFirstExisting(
         relativeParts: List<String>,
         destFile: File,
+        onProgress: ((bytesDone: Long, bytesTotal: Long) -> Unit)?,
     ): Boolean {
         val config = configStore.load()?.takeIf { it.isValid() } ?: return false
         return try {
@@ -43,7 +48,7 @@ class NasCoreStore(context: Context) {
                     if (info.size <= 0L) continue
                     destFile.parentFile?.mkdirs()
                     share.openRead(path).use { input ->
-                        destFile.outputStream().use { output -> input.copyTo(output) }
+                        copyWithProgress(input, destFile, info.size, onProgress)
                     }
                     if (destFile.length() != info.size) {
                         destFile.delete()
@@ -58,6 +63,31 @@ class NasCoreStore(context: Context) {
             destFile.delete()
             Timber.w(e, "Unable to copy ${relativeParts.joinToString("/")} from NAS")
             false
+        }
+    }
+
+    private fun copyWithProgress(
+        input: java.io.InputStream,
+        destFile: File,
+        total: Long,
+        onProgress: ((bytesDone: Long, bytesTotal: Long) -> Unit)?,
+    ) {
+        destFile.outputStream().use { output ->
+            val buffer = ByteArray(64 * 1024)
+            var copied = 0L
+            var lastReportAt = 0L
+            onProgress?.invoke(0L, total)
+            while (true) {
+                val read = input.read(buffer)
+                if (read < 0) break
+                output.write(buffer, 0, read)
+                copied += read
+                val now = System.currentTimeMillis()
+                if (copied >= total || now - lastReportAt >= 200L) {
+                    lastReportAt = now
+                    onProgress?.invoke(copied, total)
+                }
+            }
         }
     }
 

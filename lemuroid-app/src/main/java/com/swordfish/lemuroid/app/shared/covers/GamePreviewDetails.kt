@@ -4,9 +4,12 @@ import android.content.Context
 import android.net.Uri
 import com.swordfish.lemuroid.lib.library.db.entity.Game
 import com.swordfish.lemuroid.lib.storage.smb.SmbStorageProvider
+import com.swordfish.lemuroid.lib.storage.smb.SmbUiSession
 import java.io.File
+import java.security.MessageDigest
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import org.json.JSONObject
 
 data class GamePreviewDetails(
     val subtitle: String? = null,
@@ -23,6 +26,7 @@ object GamePreviewDetailsLoader {
         game: Game,
     ): GamePreviewDetails =
         withContext(Dispatchers.IO) {
+            readCachedDetails(context, game)?.let { return@withContext it }
             val parent = game.fileUri.substringBeforeLast('/', "")
             if (parent.isBlank()) return@withContext GamePreviewDetails()
         val base = game.fileName.substringBeforeLast('.')
@@ -43,12 +47,56 @@ object GamePreviewDetailsLoader {
             val subtitle =
                 listOf(metadata?.publisher, metadata?.developer, game.developer)
                     .firstOrNull { !it.isNullOrBlank() && !it.equals(game.displayName(), ignoreCase = true) }
-            GamePreviewDetails(
-                subtitle = subtitle,
-                description = sidecarText?.takeIf { it.isNotBlank() } ?: metadata?.description,
-                logoUri = sidecarLogo ?: metadata?.logoUri,
-            )
+            val details =
+                GamePreviewDetails(
+                    subtitle = subtitle,
+                    description = sidecarText?.takeIf { it.isNotBlank() } ?: metadata?.description,
+                    logoUri = sidecarLogo ?: metadata?.logoUri,
+                )
+            writeCachedDetails(context, game, details)
+            details
         }
+
+    private fun readCachedDetails(
+        context: Context,
+        game: Game,
+    ): GamePreviewDetails? {
+        val file = detailsCacheFile(context, game)
+        if (!file.isFile || file.length() <= 0L) return null
+        return runCatching {
+            val json = JSONObject(file.readText())
+            GamePreviewDetails(
+                subtitle = json.optString("subtitle").takeIf { it.isNotBlank() },
+                description = json.optString("description").takeIf { it.isNotBlank() },
+                logoUri = json.optString("logoUri").takeIf { it.isNotBlank() },
+            )
+        }.getOrNull()
+    }
+
+    private fun writeCachedDetails(
+        context: Context,
+        game: Game,
+        details: GamePreviewDetails,
+    ) {
+        if (details.subtitle == null && details.description == null && details.logoUri == null) return
+        val file = detailsCacheFile(context, game)
+        file.parentFile?.mkdirs()
+        val json =
+            JSONObject()
+                .put("subtitle", details.subtitle ?: "")
+                .put("description", details.description ?: "")
+                .put("logoUri", details.logoUri ?: "")
+        runCatching { file.writeText(json.toString()) }
+    }
+
+    private fun detailsCacheFile(
+        context: Context,
+        game: Game,
+    ): File {
+        val digest = MessageDigest.getInstance("SHA-1").digest(game.fileUri.toByteArray())
+        val name = digest.joinToString("") { "%02x".format(it.toInt() and 0xff) } + ".json"
+        return File(File(context.cacheDir, "preview-details"), name)
+    }
 
     private fun logoCandidates(
         parent: String,
@@ -129,7 +177,7 @@ object GamePreviewDetailsLoader {
         val uri = Uri.parse(uriText)
         return when (uri.scheme) {
             SmbStorageProvider.SCHEME ->
-                runCatching { SmbStorageProvider(context).fileSize(uri) > 0L }.getOrDefault(false)
+                runCatching { SmbUiSession.media(context).fileSize(uri) > 0L }.getOrDefault(false)
             "file" -> uri.path?.let { File(it).isFile } == true
             "content" ->
                 runCatching {
@@ -146,7 +194,7 @@ object GamePreviewDetailsLoader {
         val uri = Uri.parse(uriText)
         val stream =
             when (uri.scheme) {
-                SmbStorageProvider.SCHEME -> runCatching { SmbStorageProvider(context).getInputStream(uri) }.getOrNull()
+                SmbStorageProvider.SCHEME -> runCatching { SmbUiSession.media(context).getInputStream(uri) }.getOrNull()
                 "file" -> uri.path?.let { File(it).takeIf { file -> file.isFile }?.inputStream() }
                 "content" -> runCatching { context.contentResolver.openInputStream(uri) }.getOrNull()
                 else -> null
