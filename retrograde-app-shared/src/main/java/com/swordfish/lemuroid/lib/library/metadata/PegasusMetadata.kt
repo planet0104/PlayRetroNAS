@@ -23,13 +23,13 @@ object PegasusMetadata {
                 val key = normalize(file)
                 val name = key.substringAfterLast('/')
                 if (currentName.isNotBlank()) {
-                    if (key.isNotBlank()) nameByFile.putIfAbsent(key, currentName)
-                    if (name.isNotBlank()) nameByFile.putIfAbsent(name, currentName)
+                    if (key.isNotBlank()) nameByFile.getOrPut(key) { currentName }
+                    if (name.isNotBlank()) nameByFile.getOrPut(name) { currentName }
                 }
                 val sort = currentSort
                 if (sort != null) {
-                    if (key.isNotBlank()) sortByFile.putIfAbsent(key, sort)
-                    if (name.isNotBlank()) sortByFile.putIfAbsent(name, sort)
+                    if (key.isNotBlank()) sortByFile.getOrPut(key) { sort }
+                    if (name.isNotBlank()) sortByFile.getOrPut(name) { sort }
                 }
             }
         }

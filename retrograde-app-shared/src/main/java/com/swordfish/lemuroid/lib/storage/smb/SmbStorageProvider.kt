@@ -289,6 +289,7 @@ class SmbStorageProvider(private val context: Context) : StorageProvider {
         try {
             copyToCache(uri, zipFile)
             verifyDownloadedGame(zipFile, game.fileSize ?: sizeOrRemote(uri, 0L))
+            LegacyZipNames.sanitize(zipFile)
             val entryName = findConsoleRomEntry(zipFile, game)
             val cacheFile =
                 GameCacheUtils.getCacheFileForGame(

@@ -43,7 +43,10 @@ dependencies {
     implementation(deps.libs.kotlin.serialization)
     implementation(deps.libs.kotlin.serializationJson)
 
-    api(deps.libs.padkit)
+    // PadKit 1.0.0-beta1 is bundled as source (gg.padkit) so it can run on Android 5.1.
+    implementation(deps.libs.androidx.compose.padkitFoundation)
+    implementation(deps.libs.androidx.compose.padkitMaterial3)
+    implementation(deps.libs.androidx.compose.padkitIcons)
     api(deps.libs.collectionsImmutable)
 
     implementation(kotlin(deps.libs.kotlin.stdlib))

@@ -2,7 +2,9 @@ package com.swordfish.lemuroid.common.graphics
 
 import android.graphics.Bitmap
 import android.opengl.GLSurfaceView
+import android.os.Build
 import android.view.PixelCopy
+import androidx.annotation.RequiresApi
 import com.swordfish.lemuroid.common.kotlin.runCatchingWithRetry
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -16,11 +18,14 @@ suspend fun GLSurfaceView.takeScreenshot(
     retries: Int = 1,
 ): Bitmap? =
     withContext(Dispatchers.Main) {
+        // PixelCopy starts at Android 7.
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.N) return@withContext null
         runCatchingWithRetry(retries) {
             takeScreenshot(maxResolution)
         }.getOrNull()
     }
 
+@RequiresApi(Build.VERSION_CODES.N)
 private suspend fun GLSurfaceView.takeScreenshot(maxResolution: Int): Bitmap? =
     suspendCoroutine { cont ->
         queueEvent {

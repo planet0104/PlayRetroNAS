@@ -126,7 +126,7 @@ PSP 还需要 `Games/cores/ppsspp.zip`。
 | 超任 | `libsnes9x_libretro_android.so` |
 | GB / GBC | `libgambatte_libretro_android.so` |
 | GBA | `libmgba_libretro_android.so` |
-| NDS | `libmelonds_libretro_android.so` |
+| NDS | `libmelonds_libretro_android.so`（Android 7 以下使用 `libdesmume_libretro_android.so`） |
 | PlayStation | `libpcsx_rearmed_libretro_android.so` |
 | PSP | `libppsspp_libretro_android.so` |
 | PC Engine | `libmednafen_pce_fast_libretro_android.so` |
@@ -134,7 +134,7 @@ PSP 还需要 `Games/cores/ppsspp.zip`。
 
 ## 在安卓设备上连接
 
-1. 安装本仓库编译出的 APK。
+1. 安装本仓库编译出的 APK，需要 Android 5.1 或更高版本。
 2. 打开右上角菜单，进入 **设置 > 游戏 > 目录**。
 3. 选择 **网络文件夹 (SMB)**。
 4. 填写：

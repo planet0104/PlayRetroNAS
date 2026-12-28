@@ -139,10 +139,16 @@ android {
     kotlinOptions {
         jvmTarget = "17"
     }
+    compileOptions {
+        isCoreLibraryDesugaringEnabled = true
+    }
+
     namespace = "com.swordfish.lemuroid"
 }
 
 dependencies {
+    coreLibraryDesugaring(deps.libs.desugarJdkLibs)
+
     implementation(project(":retrograde-util"))
     implementation(project(":retrograde-app-shared"))
     implementation(project(":lemuroid-metadata-libretro-db"))
@@ -203,7 +209,6 @@ dependencies {
 
     implementation(platform(deps.libs.androidx.compose.composeBom))
     implementation(deps.libs.androidx.compose.material3)
-    implementation(deps.libs.androidx.compose.graphicsPath)
     implementation(deps.libs.androidx.compose.constraintLayout)
     debugImplementation(deps.libs.androidx.compose.tooling)
     implementation(deps.libs.androidx.compose.toolingPreview)

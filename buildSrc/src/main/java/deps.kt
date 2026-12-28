@@ -3,7 +3,7 @@ object deps {
     object android {
         const val targetSdkVersion  = 36
         const val compileSdkVersion = 36
-        const val minSdkVersion     = 25 // Android 7.1
+        const val minSdkVersion     = 22 // Android 5.1
         const val buildToolsVersion = "36.0.0"
 
         // NDK for the native code built in the project (LibretroDroid): r28+ gives 16 KB page aligned libraries.
@@ -29,7 +29,6 @@ object deps {
         const val libretrodroid   = "0.14.0"
         const val composeBom      = "2024.02.02"
         const val kotlinExtension = "1.4.6"
-        const val padkit          = "1.0.0-beta1"
 
         // Make sure this is compatible with current bom versions:
         // https://developer.android.com/jetpack/compose/bom/bom-mapping
@@ -102,9 +101,10 @@ object deps {
                 const val unit = "androidx.compose.ui:ui-unit-android"
                 const val ui = "androidx.compose.ui:ui"
 
-                // Compose UI brings graphics-path 1.0.1, whose native library was built with NDK r25c; 1.1.0 is
-                // built with NDK r27 (Play 16 KB page size check).
-                const val graphicsPath = "androidx.graphics:graphics-path:1.1.0"
+                // Compose versions the bundled PadKit sources were built against.
+                const val padkitFoundation = "org.jetbrains.compose.foundation:foundation:1.8.2"
+                const val padkitMaterial3 = "org.jetbrains.compose.material3:material3:1.8.2"
+                const val padkitIcons = "org.jetbrains.compose.material:material-icons-extended:1.7.3"
 
                 object accompanist {
                     const val navigationMaterial = "com.google.accompanist:accompanist-navigation-material:${versions.accompanist}"
@@ -172,7 +172,8 @@ object deps {
         const val startup                  = "androidx.startup:startup-runtime:1.1.1"
         const val composeHtmlText          = "de.charlex.compose.material3:material3-html-text:2.0.0-beta01"
         const val collectionsImmutable     = "org.jetbrains.kotlinx:kotlinx-collections-immutable:0.3.8"
-        const val padkit                   = "io.github.swordfish90:padkit:${versions.padkit}"
+        // Java 8 library APIs (smbj's Set.removeIf) on Android versions before 7.
+        const val desugarJdkLibs           = "com.android.tools:desugar_jdk_libs:2.0.4"
         // Built from the libretrodroid submodule (tag versions.libretrodroid) instead of JitPack, whose library
         // was built with an old NDK (Play 16 KB page size check).
         const val libretrodroid            = ":libretrodroid"

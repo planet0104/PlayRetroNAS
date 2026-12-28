@@ -65,7 +65,7 @@ object HomeGameGroups {
             if (!arcade) {
                 indices.filter { !entries[it].hack }.forEach { i ->
                     val key = keys[i]!!
-                    originals.putIfAbsent(key, entries[i].title)
+                    originals.getOrPut(key) { entries[i].title }
                     val title = strip(entries[i].title)
                     val parts = title.split(subtitleSeparator, limit = 2)
                     if (parts.size == 2) {

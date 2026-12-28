@@ -76,6 +76,11 @@ enum class CoreID(
         "MelonDS",
         "libmelonds_libretro_android.so",
     ),
+    DESMUME(
+        "desmume",
+        "DeSmuME",
+        "libdesmume_libretro_android.so",
+    ),
     HANDY(
         "handy",
         "Handy",

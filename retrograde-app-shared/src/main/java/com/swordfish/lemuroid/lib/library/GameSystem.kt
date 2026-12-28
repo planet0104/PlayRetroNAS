@@ -19,6 +19,7 @@
 
 package com.swordfish.lemuroid.lib.library
 
+import android.os.Build
 import androidx.annotation.StringRes
 import com.swordfish.lemuroid.lib.R
 import com.swordfish.lemuroid.lib.core.CoreVariable
@@ -881,7 +882,7 @@ data class GameSystem(
                             // state on exit): it has no "Change disc" in the menu.
                             supportsDiskControl = false,
                         ),
-                    ),
+                    ).filter { it.coreID != CoreID.SWANSTATION || Build.VERSION.SDK_INT >= Build.VERSION_CODES.N },
                     uniqueExtensions = listOf(),
                     supportedExtensions = listOf("iso", "pbp", "chd", "cue", "m3u"),
                     scanOptions =
@@ -1087,7 +1088,40 @@ data class GameSystem(
                             statesVersion = 2,
                             supportsMicrophone = true,
                         ),
-                    ),
+                    ).map { melonDs ->
+                        // The melonDS library is built for Android 7.
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+                            melonDs
+                        } else {
+                            SystemCoreConfig(
+                                CoreID.DESMUME,
+                                exposedSettings =
+                                    listOf(
+                                        ExposedSetting(
+                                            "desmume_screens_layout",
+                                            R.string.setting_melonds_screen_layout,
+                                            arrayListOf(
+                                                ExposedSetting.Value(
+                                                    "top/bottom",
+                                                    R.string.value_melonds_screen_layout_topbottom,
+                                                ),
+                                                ExposedSetting.Value(
+                                                    "left/right",
+                                                    R.string.value_melonds_screen_layout_leftright,
+                                                ),
+                                            ),
+                                        ),
+                                    ),
+                                defaultSettings =
+                                    listOf(
+                                        CoreVariable("desmume_pointer_type", "touch"),
+                                        CoreVariable("desmume_pointer_mouse", "enabled"),
+                                        CoreVariable("desmume_cpu_mode", "jit"),
+                                    ),
+                                controllerConfigs = melonDs.controllerConfigs,
+                            )
+                        }
+                    },
                     uniqueExtensions = listOf("nds"),
                     hasTouchScreen = true,
                 ),

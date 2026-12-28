@@ -245,6 +245,8 @@ abstract class BaseGameActivity : ImmersiveActivity() {
 
         val intent =
             Intent(this, getDialogClass()).apply {
+                // Older Android versions call onUserLeaveHint when the menu opens, which would close the game.
+                addFlags(Intent.FLAG_ACTIVITY_NO_USER_ACTION)
                 this.putExtra(GameMenuContract.EXTRA_CORE_OPTIONS, options.toTypedArray())
                 this.putExtra(GameMenuContract.EXTRA_ADVANCED_CORE_OPTIONS, advancedOptions.toTypedArray())
                 // Without disc control (see SystemCoreConfig.supportsDiskControl) the menu has no "Change disc".

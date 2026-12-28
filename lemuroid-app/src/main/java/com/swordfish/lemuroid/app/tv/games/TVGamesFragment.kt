@@ -284,7 +284,8 @@ class TVGamesFragment : VerticalGridSupportFragment() {
     private fun markCard(card: View?) {
         if (card == markedCard) return
         clearMarkedCard()
-        card?.foreground =
+        // FrameLayout.setForeground exists before Android 6, View.setForeground doesn't.
+        (card as? FrameLayout)?.foreground =
             GradientDrawable().apply {
                 setStroke(
                     resources.getDimensionPixelSize(R.dimen.tv_alphabet_target_stroke),
@@ -296,7 +297,7 @@ class TVGamesFragment : VerticalGridSupportFragment() {
     }
 
     private fun clearMarkedCard() {
-        markedCard?.foreground = null
+        (markedCard as? FrameLayout)?.foreground = null
         markedCard = null
     }
 

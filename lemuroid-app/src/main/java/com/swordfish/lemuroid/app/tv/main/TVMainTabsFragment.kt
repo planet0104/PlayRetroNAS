@@ -17,6 +17,7 @@ import android.widget.TextView
 import androidx.activity.addCallback
 import androidx.core.content.ContextCompat
 import androidx.core.view.isVisible
+import androidx.core.widget.TextViewCompat
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.FragmentManager
 import androidx.leanback.widget.BrowseFrameLayout
@@ -585,7 +586,7 @@ class TVMainTabsFragment : Fragment(R.layout.fragment_tv_main_tabs) {
             tab.isSelected = index == pillTab
             (tab as? TextView)?.apply {
                 setTextColor(color)
-                compoundDrawableTintList = ColorStateList.valueOf(color)
+                TextViewCompat.setCompoundDrawableTintList(this, ColorStateList.valueOf(color))
             }
         }
     }

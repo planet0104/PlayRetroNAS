@@ -8,6 +8,7 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.swordfish.lemuroid.app.shared.library.PendingOperationsMonitor
 import com.swordfish.lemuroid.lib.library.CoreID
+import com.swordfish.lemuroid.lib.library.GameSystem
 import com.swordfish.lemuroid.lib.savesync.SaveSyncManager
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -87,6 +88,7 @@ class SaveSyncSettingsViewModel(
     private fun computeCores(): List<Pair<String, String>> {
         val context = getContext()
         return CoreID.values()
+            .filter { GameSystem.findSystemForCore(it).isNotEmpty() }
             .map { it.coreName to saveSyncManager.getDisplayNameForCore(context, it) }
             .sortedBy { it.second.lowercase() }
     }
