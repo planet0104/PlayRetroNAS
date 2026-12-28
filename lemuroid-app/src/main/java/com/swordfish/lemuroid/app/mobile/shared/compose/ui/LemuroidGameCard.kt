@@ -36,6 +36,7 @@ fun LemuroidGameGridCard(
     cellRatio: Float,
     subtitle: GameCardSubtitle = GameCardSubtitle.SYSTEM,
     titleSize: TextUnit = 14.sp,
+    title: String = game.displayName(),
     onClick: () -> Unit = { },
     onLongClick: () -> Unit = { },
 ) {
@@ -46,7 +47,7 @@ fun LemuroidGameGridCard(
         Box(modifier = Modifier.combinedClickable(onClick = onClick, onLongClick = onLongClick)) {
             LemuroidGameImage(game = game, fixedRatio = CoverAspectRatio.GRID_CARD, crop = true)
             CoverTitle(
-                title = game.displayName(),
+                title = title,
                 fontSize = titleSize,
                 modifier =
                     Modifier

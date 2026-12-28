@@ -57,6 +57,7 @@ data class Game(
     // Pegasus collection sort-by, then the game sort-by inside that collection.
     val collectionSort: Int? = null,
     val sortBy: Int? = null,
+    val pegasusName: String? = null,
 ) : Serializable {
 
     fun displayName(): String = customName ?: title

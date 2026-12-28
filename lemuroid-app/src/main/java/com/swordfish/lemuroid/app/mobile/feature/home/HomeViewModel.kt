@@ -1,10 +1,6 @@
 package com.swordfish.lemuroid.app.mobile.feature.home
 
-import android.Manifest
 import android.content.Context
-import android.content.pm.PackageManager
-import android.os.Build
-import androidx.core.content.ContextCompat
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
@@ -74,13 +70,12 @@ class HomeViewModel(
         val systems: List<SystemCount> = emptyList(),
         val selectedSystemId: String? = null,
         val games: List<Game> = emptyList(),
+        val groups: List<HomeGameGroup> = emptyList(),
         val indexInProgress: Boolean = true,
-        val showNoNotificationPermissionCard: Boolean = false,
         val showNoGamesCard: Boolean = false,
         val loaded: Boolean = false,
     )
 
-    private val notificationsPermissionEnabledState = MutableStateFlow(true)
     private val selectedSystemId = MutableStateFlow<String?>(null)
     private val uiStates = MutableStateFlow(UIState())
 
@@ -90,10 +85,6 @@ class HomeViewModel(
 
     fun changeLocalStorageFolder(context: Context) {
         LibrarySourceActivity.show(context)
-    }
-
-    fun updatePermissions(context: Context) {
-        notificationsPermissionEnabledState.value = isNotificationsPermissionGranted(context)
     }
 
     fun selectSystem(systemId: String) {
@@ -106,14 +97,6 @@ class HomeViewModel(
         val current = systems.indexOfFirst { it.systemId == selectedSystemId.value }.coerceAtLeast(0)
         val next = (current + offset).mod(systems.size)
         selectedSystemId.value = systems[next].systemId
-    }
-
-    private fun isNotificationsPermissionGranted(context: Context): Boolean {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
-            return true
-        }
-        return ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) ==
-            PackageManager.PERMISSION_GRANTED
     }
 
     init {
@@ -144,15 +127,14 @@ class HomeViewModel(
                     Triple(systems, selected, games)
                 },
                 indexingInProgress(appContext),
-                notificationsPermissionEnabledState,
-            ) { library, indexInProgress, notificationsEnabled ->
+            ) { library, indexInProgress ->
                 val (systems, selected, games) = library
                 UIState(
                     systems = systems,
                     selectedSystemId = selected ?: systems.firstOrNull()?.systemId,
                     games = games,
+                    groups = HomeGameGroups.group(games),
                     indexInProgress = indexInProgress,
-                    showNoNotificationPermissionCard = !notificationsEnabled,
                     showNoGamesCard = systems.isEmpty(),
                     loaded = true,
                 )

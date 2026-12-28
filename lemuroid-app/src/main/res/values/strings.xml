@@ -236,6 +236,8 @@
     <string name="games_view_mode_grid">Grid view</string>
     <string name="games_view_mode_list">List view</string>
     <string name="home_preview_empty">Select a game</string>
+    <string name="home_versions_count">%1$d versions</string>
+    <string name="home_versions_back">Back</string>
     <string name="home_preview_loading">Loading preview…</string>
     <string name="home_preview_loading_percent">%1$d%%</string>
     <string name="home_preview_no_video">No preview video. Showing the cover.</string>

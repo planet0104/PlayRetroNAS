@@ -4,6 +4,7 @@ package com.swordfish.lemuroid.lib.library.metadata
 data class PegasusCollection(
     val collectionSort: Int?,
     val sortByFile: Map<String, Int>,
+    val nameByFile: Map<String, String> = emptyMap(),
 )
 
 object PegasusMetadata {
@@ -14,14 +15,22 @@ object PegasusMetadata {
         var currentFiles = mutableListOf<String>()
         var currentSort: Int? = null
         val sortByFile = linkedMapOf<String, Int>()
+        val nameByFile = linkedMapOf<String, String>()
+        var currentName = ""
 
         fun finishGame() {
-            val sort = currentSort ?: return
             currentFiles.forEach { file ->
                 val key = normalize(file)
-                if (key.isNotBlank()) sortByFile.putIfAbsent(key, sort)
                 val name = key.substringAfterLast('/')
-                if (name.isNotBlank()) sortByFile.putIfAbsent(name, sort)
+                if (currentName.isNotBlank()) {
+                    if (key.isNotBlank()) nameByFile.putIfAbsent(key, currentName)
+                    if (name.isNotBlank()) nameByFile.putIfAbsent(name, currentName)
+                }
+                val sort = currentSort
+                if (sort != null) {
+                    if (key.isNotBlank()) sortByFile.putIfAbsent(key, sort)
+                    if (name.isNotBlank()) sortByFile.putIfAbsent(name, sort)
+                }
             }
         }
 
@@ -34,6 +43,7 @@ object PegasusMetadata {
                     inFiles = false
                     currentFiles = mutableListOf()
                     currentSort = null
+                    currentName = line.substringAfter(':').trim()
                 }
                 !seenGame && line.startsWith("sort-by:") -> {
                     collectionSort = sortNumber(line.substringAfter(':'))
@@ -56,8 +66,16 @@ object PegasusMetadata {
             }
         }
         if (seenGame) finishGame()
-        return PegasusCollection(collectionSort, sortByFile)
+        return PegasusCollection(collectionSort, sortByFile, nameByFile)
     }
+
+    fun nameOf(
+        collection: PegasusCollection,
+        relativePath: String,
+        fileName: String,
+    ): String? =
+        collection.nameByFile[normalize(relativePath)]
+            ?: collection.nameByFile[normalize(fileName)]
 
     fun sortOf(
         collection: PegasusCollection,

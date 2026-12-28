@@ -41,8 +41,9 @@ class PegasusSortSync(
                     if (resolved != null) readMetadata = true
                     val collectionSort = resolved?.collectionSort
                     val sortBy = resolved?.sortBy
-                    if (game.collectionSort != collectionSort || game.sortBy != sortBy) {
-                        updated.add(game.copy(collectionSort = collectionSort, sortBy = sortBy))
+                    val pegasusName = if (resolved != null) resolved.name else game.pegasusName
+                    if (game.collectionSort != collectionSort || game.sortBy != sortBy || game.pegasusName != pegasusName) {
+                        updated.add(game.copy(collectionSort = collectionSort, sortBy = sortBy, pegasusName = pegasusName))
                     }
                 }
 
@@ -69,8 +70,9 @@ class PegasusSortSync(
                 }
             if (collection != null) {
                 val relative = relativePath(directory, game.fileUri)
-                val sortBy = PegasusMetadata.sortOf(collection, relative, game.fileName) ?: return ResolvedSort(collection.collectionSort, null)
-                return ResolvedSort(collection.collectionSort, sortBy)
+                val sortBy = PegasusMetadata.sortOf(collection, relative, game.fileName)
+                val name = PegasusMetadata.nameOf(collection, relative, game.fileName)
+                return ResolvedSort(collection.collectionSort, sortBy, name)
             }
             directory = directory.substringBeforeLast('/', "")
         }
@@ -89,6 +91,7 @@ class PegasusSortSync(
     private data class ResolvedSort(
         val collectionSort: Int?,
         val sortBy: Int?,
+        val name: String?,
     )
 
     private class MetadataReader(context: Context) {
@@ -111,7 +114,7 @@ class PegasusSortSync(
         private const val METADATA_FILE = "metadata.pegasus.txt"
         private const val PREFS = "playretro-pegasus-sort"
         private const val KEY_REVISION = "revision"
-        private const val REVISION = 2
+        private const val REVISION = 3
         private val mutex = Mutex()
     }
 }

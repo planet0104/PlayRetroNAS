@@ -1,11 +1,20 @@
 package com.swordfish.lemuroid.app.mobile.feature.home
 
-import android.Manifest
-import android.os.Build
 import android.view.KeyEvent
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.lazy.grid.LazyGridState
+import androidx.compose.runtime.key
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
 import android.widget.VideoView
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -38,6 +47,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -59,7 +69,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import coil.compose.AsyncImage
-import androidx.lifecycle.Lifecycle
 import com.swordfish.lemuroid.R
 import com.swordfish.lemuroid.app.mobile.shared.compose.ui.LemuroidGameGridCard
 import com.swordfish.lemuroid.app.mobile.shared.compose.ui.LemuroidGameImage
@@ -70,8 +79,6 @@ import com.swordfish.lemuroid.app.shared.covers.GamePreviewVideo
 import com.swordfish.lemuroid.app.shared.library.EmptyLibraryLoading
 import com.swordfish.lemuroid.app.shared.library.LibraryLoadingProgress
 import com.swordfish.lemuroid.app.shared.library.PendingOperationsMonitor
-import com.swordfish.lemuroid.app.utils.android.ComposableLifecycle
-import com.swordfish.lemuroid.common.displayDetailsSettingsScreen
 import com.swordfish.lemuroid.lib.library.db.entity.Game
 import java.io.File
 import kotlin.math.roundToInt
@@ -96,20 +103,6 @@ fun HomeScreen(
     val context = LocalContext.current
     val applicationContext = context.applicationContext
 
-    ComposableLifecycle { _, event ->
-        when (event) {
-            Lifecycle.Event.ON_RESUME -> viewModel.updatePermissions(applicationContext)
-            else -> { }
-        }
-    }
-
-    val permissionsLauncher =
-        rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { isGranted: Boolean ->
-            if (!isGranted) {
-                context.displayDetailsSettingsScreen()
-            }
-        }
-
     val state = viewModel.getViewStates().collectAsState()
     val scanProgressFlow = remember { PendingOperationsMonitor(applicationContext).directoryScanProgress() }
     var scanProgress by remember { mutableStateOf<LibraryLoadingProgress?>(null) }
@@ -130,11 +123,6 @@ fun HomeScreen(
         onAdjacentSystem = viewModel::selectAdjacentSystem,
         onGameClick = onGameClick,
         onGameLongClick = onGameLongClick,
-        onEnableNotificationsClicked = {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                permissionsLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-            }
-        },
         onSetDirectoryClicked = { viewModel.changeLocalStorageFolder(context) },
     )
 }
@@ -147,26 +135,69 @@ private fun HomeLibrary(
     onAdjacentSystem: (Int) -> Unit,
     onGameClick: (Game) -> Unit,
     onGameLongClick: (Game) -> Unit,
-    onEnableNotificationsClicked: () -> Unit,
     onSetDirectoryClicked: () -> Unit,
 ) {
     val focusRequester = remember { FocusRequester() }
-    var selectedGameId by remember { mutableStateOf<Int?>(null) }
-    val selectedGame = state.games.firstOrNull { it.id == selectedGameId } ?: state.games.firstOrNull()
+    var selectedGameId by rememberSaveable { mutableStateOf<Int?>(null) }
+    var openedGroupKey by rememberSaveable(state.selectedSystemId) { mutableStateOf<String?>(null) }
+    val groups = state.groups
+    val openedGroup = groups.firstOrNull { it.key == openedGroupKey && it.versions.size > 1 }
+    val visibleGames = remember(groups, openedGroup) {
+        openedGroup?.versions ?: groups.map { it.defaultGame }
+    }
+    val groupByGame = remember(groups) {
+        groups.associateBy { it.defaultGame.id }
+    }
+    val selectedGame = visibleGames.firstOrNull { it.id == selectedGameId } ?: visibleGames.firstOrNull()
     val configuration = LocalConfiguration.current
     val gridColumns = if (configuration.screenWidthDp > configuration.screenHeightDp) LANDSCAPE_COLUMNS else 3
+    val mainGridState = rememberLazyGridState()
+    val cardCenters = remember { mutableMapOf<Int, Offset>() }
+    var expansionCenter by remember { mutableStateOf<Offset?>(null) }
+
+    LaunchedEffect(state.selectedSystemId) {
+        mainGridState.scrollToItem(0)
+    }
+
+    fun activate(game: Game) {
+        if (openedGroup == null) {
+            val group = groupByGame[game.id]
+            if (group != null && group.versions.size > 1) {
+                expansionCenter = cardCenters[game.id]
+                openedGroupKey = group.key
+                selectedGameId = group.defaultGame.id
+                focusRequester.requestFocus()
+                return
+            }
+        }
+        onGameClick(game)
+    }
+
+    fun closeGroup() {
+        val group = openedGroup ?: return
+        selectedGameId = group.defaultGame.id
+        openedGroupKey = null
+        focusRequester.requestFocus()
+    }
+
+    BackHandler(enabled = openedGroup != null) { closeGroup() }
+    LaunchedEffect(openedGroup?.key) {
+        if (openedGroup != null) focusRequester.requestFocus()
+    }
 
     fun moveSelection(delta: Int): Boolean {
-        if (state.games.isEmpty()) return false
-        val index = state.games.indexOfFirst { it.id == (selectedGameId ?: selectedGame?.id) }.coerceAtLeast(0)
-        val next = (index + delta).coerceIn(0, state.games.lastIndex)
-        selectedGameId = state.games[next].id
+        if (visibleGames.isEmpty()) return false
+        val index = visibleGames.indexOfFirst { it.id == selectedGame?.id }.coerceAtLeast(0)
+        val next = (index + delta).coerceIn(0, visibleGames.lastIndex)
+        selectedGameId = visibleGames[next].id
         return true
     }
 
-    LaunchedEffect(state.selectedSystemId, state.games) {
-        if (state.games.none { it.id == selectedGameId }) {
-            selectedGameId = state.games.firstOrNull()?.id
+    LaunchedEffect(state.selectedSystemId, visibleGames) {
+        if (visibleGames.none { it.id == selectedGameId }) {
+            val group = groups.firstOrNull { g -> g.versions.any { it.id == selectedGameId } }
+            selectedGameId =
+                if (openedGroup == null && group != null) group.defaultGame.id else visibleGames.firstOrNull()?.id
         }
     }
     LaunchedEffect(state.loaded) {
@@ -199,9 +230,18 @@ private fun HomeLibrary(
                         KeyEvent.KEYCODE_BUTTON_A,
                         KeyEvent.KEYCODE_DPAD_CENTER,
                         KeyEvent.KEYCODE_ENTER,
+                        KeyEvent.KEYCODE_NUMPAD_ENTER,
                         -> {
-                            selectedGame?.let(onGameClick)
+                            if (event.nativeKeyEvent.repeatCount == 0) selectedGame?.let { activate(it) }
                             selectedGame != null
+                        }
+                        KeyEvent.KEYCODE_BUTTON_B -> {
+                            if (openedGroup != null) {
+                                closeGroup()
+                                true
+                            } else {
+                                false
+                            }
                         }
                         KeyEvent.KEYCODE_DPAD_LEFT -> moveSelection(-1)
                         KeyEvent.KEYCODE_DPAD_RIGHT -> moveSelection(1)
@@ -211,14 +251,6 @@ private fun HomeLibrary(
                     }
                 },
     ) {
-        if (state.showNoNotificationPermissionCard) {
-            HomeNotification(
-                titleId = R.string.home_notification_title,
-                messageId = R.string.home_notification_message,
-                actionId = R.string.home_notification_action,
-                onAction = onEnableNotificationsClicked,
-            )
-        }
         if (libraryLoadingProgress != null) {
             HomeLibraryLoading(libraryLoadingProgress)
             return@Column
@@ -226,6 +258,56 @@ private fun HomeLibrary(
         if (state.showNoGamesCard) {
             EmptyLibraryCard(enabled = !state.indexInProgress, onSetDirectory = onSetDirectoryClicked)
             return@Column
+        }
+
+        val versionCounts = remember(groups) { groups.associate { it.defaultGame.id to it.versions.size } }
+        val gridContent: @Composable (Modifier, Boolean) -> Unit = { gridModifier, landscape ->
+            val container = remember { arrayOfNulls<LayoutCoordinates>(1) }
+            Box(
+                modifier = gridModifier.onGloballyPositioned { container[0] = it },
+            ) {
+                key(openedGroup?.key) {
+                    val expandedGridState = rememberLazyGridState()
+                    val animation = remember { Animatable(if (openedGroup != null) 0f else 1f) }
+                    LaunchedEffect(Unit) {
+                        if (openedGroup != null) animation.animateTo(1f, tween(220))
+                    }
+                    Column(
+                        modifier =
+                            Modifier.fillMaxSize().graphicsLayer {
+                                val value = animation.value
+                                alpha = 0.3f + 0.7f * value
+                                scaleX = 0.85f + 0.15f * value
+                                scaleY = 0.85f + 0.15f * value
+                                val origin = container[0]?.takeIf { it.isAttached }?.positionInRoot()
+                                val center = expansionCenter
+                                if (origin != null && center != null && size.width > 0f && size.height > 0f) {
+                                    transformOrigin =
+                                        TransformOrigin(
+                                            ((center.x - origin.x) / size.width).coerceIn(0f, 1f),
+                                            ((center.y - origin.y) / size.height).coerceIn(0f, 1f),
+                                        )
+                                }
+                            },
+                    ) {
+                        GameCoverGrid(
+                            modifier = Modifier.fillMaxWidth().weight(1f),
+                            games = visibleGames,
+                            gridState = if (openedGroup != null) expandedGridState else mainGridState,
+                            selectedGameId = selectedGame?.id,
+                            columns = if (landscape) LANDSCAPE_COLUMNS else 3,
+                            gap = if (landscape) GRID_GAP else 10.dp,
+                            contentPad = if (landscape) GRID_PAD else 12.dp,
+                            titleSize = if (landscape) 11.sp else 14.sp,
+                            versionCounts = if (openedGroup == null) versionCounts else emptyMap(),
+                            onCardPositioned = { id, center -> cardCenters[id] = center },
+                            onSelect = { selectedGameId = it.id },
+                            onPlay = { activate(it) },
+                            onLongClick = onGameLongClick,
+                        )
+                    }
+                }
+            }
         }
 
         BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
@@ -247,20 +329,11 @@ private fun HomeLibrary(
                                 .fillMaxHeight()
                                 .padding(8.dp),
                         game = selectedGame,
-                        onPlay = { selectedGame?.let(onGameClick) },
+                        onPlay = { selectedGame?.let { activate(it) } },
+                        fallbackGame = openedGroup?.defaultGame,
+                        onBack = if (openedGroup != null) ({ closeGroup() }) else null,
                     )
-                    GameCoverGrid(
-                        modifier = Modifier.width(gridWidth).fillMaxHeight(),
-                        games = state.games,
-                        selectedGameId = selectedGame?.id,
-                        columns = LANDSCAPE_COLUMNS,
-                        gap = GRID_GAP,
-                        contentPad = GRID_PAD,
-                        titleSize = 11.sp,
-                        onSelect = { selectedGameId = it.id },
-                        onPlay = onGameClick,
-                        onLongClick = onGameLongClick,
-                    )
+                    gridContent(Modifier.width(gridWidth).fillMaxHeight(), true)
                 }
             } else {
                 Column(modifier = Modifier.fillMaxSize()) {
@@ -271,17 +344,11 @@ private fun HomeLibrary(
                                 .height(previewHeight)
                                 .padding(horizontal = 12.dp, vertical = 8.dp),
                         game = selectedGame,
-                        onPlay = { selectedGame?.let(onGameClick) },
+                        onPlay = { selectedGame?.let { activate(it) } },
+                        fallbackGame = openedGroup?.defaultGame,
+                        onBack = if (openedGroup != null) ({ closeGroup() }) else null,
                     )
-                    GameCoverGrid(
-                        modifier = Modifier.weight(1f).fillMaxWidth(),
-                        games = state.games,
-                        selectedGameId = selectedGame?.id,
-                        columns = 3,
-                        onSelect = { selectedGameId = it.id },
-                        onPlay = onGameClick,
-                        onLongClick = onGameLongClick,
-                    )
+                    gridContent(Modifier.weight(1f).fillMaxWidth(), false)
                 }
             }
         }
@@ -292,22 +359,30 @@ private fun HomeLibrary(
 private fun GameCoverGrid(
     modifier: Modifier,
     games: List<Game>,
+    gridState: LazyGridState,
     selectedGameId: Int?,
     columns: Int,
     gap: Dp = 10.dp,
     contentPad: Dp = 12.dp,
     titleSize: TextUnit = 14.sp,
+    versionCounts: Map<Int, Int> = emptyMap(),
+    onCardPositioned: (Int, Offset) -> Unit = { _, _ -> },
     onSelect: (Game) -> Unit,
     onPlay: (Game) -> Unit,
     onLongClick: (Game) -> Unit,
 ) {
-    val gridState = rememberLazyGridState()
-    LaunchedEffect(games.firstOrNull()?.systemId) {
-        gridState.scrollToItem(0)
-    }
     LaunchedEffect(selectedGameId, games) {
         val index = games.indexOfFirst { it.id == selectedGameId }
-        if (index >= 0) gridState.animateScrollToItem(index)
+        if (index >= 0) {
+            withFrameNanos { }
+            val layout = gridState.layoutInfo
+            val visible = layout.visibleItemsInfo.firstOrNull { it.index == index }
+            val fullyVisible =
+                visible != null &&
+                    visible.offset.y >= layout.viewportStartOffset &&
+                    visible.offset.y + visible.size.height <= layout.viewportEndOffset
+            if (!fullyVisible) gridState.animateScrollToItem(index)
+        }
     }
     val cellRatio =
         remember(games) {
@@ -323,25 +398,51 @@ private fun GameCoverGrid(
     ) {
         items(games, key = { it.id }) { game ->
             val selected = game.id == selectedGameId
-            LemuroidGameGridCard(
+            val count = versionCounts[game.id] ?: 1
+            Box(
                 modifier =
-                    Modifier
-                        .fillMaxWidth()
-                        .then(
-                            if (selected) {
-                                Modifier.border(2.dp, MaterialTheme.colorScheme.primary, RoundedCornerShape(12.dp))
-                            } else {
-                                Modifier
-                            },
-                        ),
-                game = game,
-                cellRatio = cellRatio,
-                titleSize = titleSize,
-                onClick = {
-                    if (selected) onPlay(game) else onSelect(game)
-                },
-                onLongClick = { onLongClick(game) },
-            )
+                    Modifier.fillMaxWidth().onGloballyPositioned {
+                        onCardPositioned(
+                            game.id,
+                            it.positionInRoot() + Offset(it.size.width / 2f, it.size.height / 2f),
+                        )
+                    },
+            ) {
+                LemuroidGameGridCard(
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .then(
+                                if (selected) {
+                                    Modifier.border(2.dp, MaterialTheme.colorScheme.primary, RoundedCornerShape(12.dp))
+                                } else {
+                                    Modifier
+                                },
+                            ),
+                    game = game,
+                    cellRatio = cellRatio,
+                    titleSize = titleSize,
+                    title = game.homeName(),
+                    onClick = {
+                        if (selected) onPlay(game) else onSelect(game)
+                    },
+                    onLongClick = { onLongClick(game) },
+                )
+                if (count > 1) {
+                    Text(
+                        text = stringResource(R.string.home_versions_count, count),
+                        modifier =
+                            Modifier
+                                .align(Alignment.TopEnd)
+                                .padding(4.dp)
+                                .background(Color.Black.copy(alpha = 0.75f), RoundedCornerShape(6.dp))
+                                .padding(horizontal = 6.dp, vertical = 2.dp),
+                        color = Color.White,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold,
+                    )
+                }
+            }
         }
     }
 }
@@ -351,6 +452,8 @@ private fun GamePreviewPane(
     modifier: Modifier,
     game: Game?,
     onPlay: () -> Unit,
+    fallbackGame: Game? = null,
+    onBack: (() -> Unit)? = null,
 ) {
     val context = LocalContext.current
     var videoFile by remember(game?.id) { mutableStateOf<File?>(null) }
@@ -375,6 +478,10 @@ private fun GamePreviewPane(
             loading = false
         }
         details = GamePreviewDetailsLoader.load(context.applicationContext, game)
+        if (fallbackGame != null && fallbackGame.id != game.id && details.description.isNullOrBlank()) {
+            val fallbackDetails = GamePreviewDetailsLoader.load(context.applicationContext, fallbackGame)
+            details = details.copy(description = fallbackDetails.description)
+        }
         if (cachedVideo == null) {
             // Let the visible cards start their covers before the preview video takes the network.
             delay(1200)
@@ -382,6 +489,12 @@ private fun GamePreviewPane(
                 GamePreviewVideo.localFile(context.applicationContext, game) { value ->
                     withContext(Dispatchers.Main.immediate) { progress = value }
                 }
+            if (videoFile == null && fallbackGame != null && fallbackGame.id != game.id) {
+                videoFile =
+                    GamePreviewVideo.localFile(context.applicationContext, fallbackGame) { value ->
+                        withContext(Dispatchers.Main.immediate) { progress = value }
+                    }
+            }
             loading = false
         }
     }
@@ -403,6 +516,30 @@ private fun GamePreviewPane(
             }
             return@Column
         }
+        if (onBack != null) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = "‹  " + stringResource(R.string.home_versions_back),
+                    modifier =
+                        Modifier
+                            .clip(RoundedCornerShape(8.dp))
+                            .clickable { onBack() }
+                            .padding(horizontal = 8.dp, vertical = 4.dp),
+                    color = MaterialTheme.colorScheme.primary,
+                    style = MaterialTheme.typography.titleSmall,
+                )
+                Text(
+                    text = game.homeName(),
+                    modifier = Modifier.weight(1f).padding(start = 8.dp),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    style = MaterialTheme.typography.titleSmall,
+                )
+            }
+        }
         if (logoUri != null && !logoFailed) {
             AsyncImage(
                 model = logoUri,
@@ -413,7 +550,7 @@ private fun GamePreviewPane(
             )
         } else {
             Text(
-                text = game.displayName(),
+                text = game.homeName(),
                 style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.Bold,
                 textAlign = TextAlign.Center,
@@ -469,7 +606,7 @@ private fun GamePreviewPane(
                     )
             }
             if (showLoading) {
-                PreviewLoading(game.displayName(), progress)
+                PreviewLoading(game.homeName(), progress)
             }
             Box(modifier = Modifier.fillMaxSize().clickable(onClick = onPlay))
         }
